@@ -1,0 +1,16 @@
+---
+import Base from '../layouts/Base.astro';
+import { notes } from '../data/projects';
+---
+<Base title="Notes" section="notes">
+  <div class="notes">
+    <h1 class="page">Notes</h1>
+    {notes.map((text) => (
+      <div class="note"><span class="meta">[DATE]</span><span>{text}</span></div>
+    ))}
+  </div>
+</Base>
+<style>
+  .notes { padding: 28px 28px 24px; }
+  .note { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--line); font-size: 17px; }
+</style>

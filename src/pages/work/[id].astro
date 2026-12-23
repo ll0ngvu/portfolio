@@ -1,0 +1,37 @@
+---
+import Base from '../../layouts/Base.astro';
+import { projects } from '../../data/projects';
+
+export function getStaticPaths() {
+  return projects.map((p, i) => ({
+    params: { id: p.id.toLowerCase() },
+    props: { project: p, prev: projects[i - 1], next: projects[i + 1] },
+  }));
+}
+const { project, prev, next } = Astro.props;
+const href = (id: string) => `/work/${id.toLowerCase()}/`;
+---
+<Base title={project.id} section="work" current={project.id}>
+  <article>
+    <div class="ph slot">[Live p5.js sketch or image of {project.title}]</div>
+    <div class="head">
+      <h1>{project.title}</h1>
+      <span class="meta">{project.id} · {project.year} · {project.tools}</span>
+    </div>
+    <p>{project.description}</p>
+    <div class="links">
+      <a href="#">[ Open ]</a>
+      <a href="#">[ Source ]</a>
+      {prev ? <a href={href(prev.id)}>[ Prev ]</a> : <span class="meta">[ Prev ]</span>}
+      {next ? <a href={href(next.id)}>[ Next ]</a> : <span class="meta">[ Next ]</span>}
+    </div>
+  </article>
+</Base>
+<style>
+  article { padding: 24px 28px; display: flex; flex-direction: column; gap: 16px; }
+  .slot { width: 100%; aspect-ratio: 16 / 9; font-size: 12px; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+  h1 { margin: 0; font-size: 30px; font-weight: 500; letter-spacing: -0.02em; }
+  p { font-size: 17px; max-width: 560px; margin: 0; }
+  .links { font-size: 16px; display: flex; gap: 16px; flex-wrap: wrap; }
+</style>

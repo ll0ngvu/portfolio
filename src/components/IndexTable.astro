@@ -1,0 +1,50 @@
+---
+import { projects } from '../data/projects';
+interface Props { compact?: boolean; current?: string }
+const { compact = false, current } = Astro.props;
+---
+<div class={`index ${compact ? 'compact' : 'wide'}`} data-index>
+  <div class="index-head meta">
+    <span>INDEX [{projects.length}]</span>
+    <span class="filters">
+      <button type="button" data-filter="all" aria-pressed="true"><b>All</b></button> |
+      <button type="button" data-filter="V" aria-pressed="false">{compact ? 'V' : 'Visual'}</button> |
+      <button type="button" data-filter="S" aria-pressed="false">{compact ? 'S' : 'Sound'}</button> |
+      <button type="button" data-filter="D" aria-pressed="false">{compact ? 'D' : 'Data'}</button>
+    </span>
+  </div>
+  <div class="index-scroll">
+    <div class="row head">
+      <span>ID</span><span>Title</span>{!compact && <span>Tools</span>}<span>Year</span>
+    </div>
+    {projects.map((p) => (
+      <a class="row item" href={`/work/${p.id.toLowerCase()}/`} data-kind={p.kind} aria-current={p.id === current ? 'page' : undefined}>
+        <span class="meta">{p.id}</span>
+        <span class="t">{p.title}</span>
+        {!compact && <span class="meta">{p.tools}</span>}
+        <span class="meta">{p.year}</span>
+      </a>
+    ))}
+    <div class="end"></div>
+  </div>
+  {compact && <div class="meta legend">V = visual · S = sound · D = data</div>}
+</div>
+<style>
+  .index { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  .index-head { flex: none; display: flex; justify-content: space-between; padding-bottom: 8px; }
+  .filters button { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; }
+  .filters button[aria-pressed='true'] { text-decoration: none; }
+  .index-scroll { overflow-y: auto; flex: 1; min-height: 0; }
+  .row { display: grid; align-items: center; color: inherit; text-decoration: none; }
+  .wide .row { grid-template-columns: 70px minmax(0, 1fr) 170px 50px; gap: 16px; }
+  .compact .row { grid-template-columns: 44px minmax(0, 1fr) 36px; gap: 10px; }
+  .row.head { position: sticky; top: 0; z-index: 1; background: var(--bg); border-top: 1px solid var(--fg); border-bottom: 1px solid var(--fg); padding: 6px 0; font-size: 13px; font-weight: 500; }
+  .row.item { border-top: 1px solid var(--line); }
+  .wide .row.item { min-height: 44px; font-size: 16px; }
+  .compact .row.item { min-height: 40px; font-size: 15px; }
+  .row.item .t { text-decoration: underline; }
+  .row.item[aria-current='page'] .t { font-weight: 600; }
+  .row.item[hidden] { display: none; }
+  .end { border-top: 1px solid var(--line); }
+  .legend { flex: none; font-size: 12px; padding-top: 10px; }
+</style>

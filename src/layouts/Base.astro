@@ -1,0 +1,123 @@
+---
+import '../styles/global.css';
+import Logo from '../components/Logo.astro';
+import IndexTable from '../components/IndexTable.astro';
+import { projects } from '../data/projects';
+
+interface Props { title?: string; section: 'home' | 'work' | 'about' | 'notes' | 'contact'; current?: string }
+const { title, section, current } = Astro.props;
+const three = section !== 'home';
+const nav = [
+  ['home', 'Home', '/'], ['work', 'Work', `/work/${projects[0].id.toLowerCase()}/`],
+  ['about', 'About', '/about/'], ['notes', 'Notes', '/notes/'], ['contact', 'Contact', '/contact/'],
+] as const;
+const pageTitle = title ? `${title} · Long Vu` : 'Long Vu';
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inconsolata:wght@400;500;600&display=swap" />
+    <script is:inline>
+      (function () {
+        var t = localStorage.getItem('theme');
+        if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = t;
+      })();
+    </script>
+  </head>
+  <body>
+    <div class={`shell ${three ? 'three' : ''}`}>
+      <aside class="panel side">
+        <a href="/" aria-label="Home"><Logo /></a>
+        <div class="menu">
+          <div class="group">
+            <div class="meta">~/site</div>
+            {nav.map(([key, label, href], i) => (
+              <div class="line">
+                <span class="meta pre">{i === nav.length - 1 ? '└─ ' : '├─ '}</span>
+                <a href={href} class={key === section ? 'active' : ''} aria-current={key === section ? 'page' : undefined}>{label}</a>
+              </div>
+            ))}
+          </div>
+          <div class="group pre">
+            <div class="meta">~/now</div>
+            <div><span class="meta">├─ </span>making: [project]</div>
+            <div><span class="meta">├─ </span>listening: [album]</div>
+            <div><span class="meta">└─ </span>learning: [thing]</div>
+          </div>
+          <div class="group pre">
+            <div class="meta">~/links</div>
+            <div><span class="meta">├─ </span><a href="#">GitHub ↗</a></div>
+            <div><span class="meta">└─ </span><a href="#">[you@email.com]</a></div>
+          </div>
+          <div class="group pre">
+            <div class="meta">~/appearance</div>
+            <div class="line"><span class="meta">├─ </span><button type="button" data-theme-set="light">Light</button></div>
+            <div class="line"><span class="meta">└─ </span><button type="button" data-theme-set="dark">Dark</button></div>
+          </div>
+        </div>
+      </aside>
+
+      <main class="panel">
+        <slot />
+      </main>
+
+      {three && (
+        <aside class="panel rail">
+          <IndexTable compact current={current} />
+        </aside>
+      )}
+    </div>
+
+    <script>
+      // Light / dark toggle
+      const root = document.documentElement;
+      const paint = () => {
+        document.querySelectorAll<HTMLButtonElement>('[data-theme-set]').forEach((b) => {
+          b.setAttribute('aria-pressed', String(b.dataset.themeSet === root.dataset.theme));
+        });
+      };
+      document.querySelectorAll<HTMLButtonElement>('[data-theme-set]').forEach((b) => {
+        b.addEventListener('click', () => {
+          root.dataset.theme = b.dataset.themeSet;
+          localStorage.setItem('theme', b.dataset.themeSet!);
+          paint();
+        });
+      });
+      paint();
+
+      // Index filters (All | Visual | Sound | Data)
+      document.querySelectorAll<HTMLElement>('[data-index]').forEach((idx) => {
+        const buttons = idx.querySelectorAll<HTMLButtonElement>('[data-filter]');
+        buttons.forEach((b) => {
+          b.addEventListener('click', () => {
+            const f = b.dataset.filter;
+            buttons.forEach((o) => {
+              const on = o === b;
+              o.setAttribute('aria-pressed', String(on));
+              o.innerHTML = on ? `<b>${o.textContent}</b>` : o.textContent!;
+            });
+            idx.querySelectorAll<HTMLElement>('.item').forEach((r) => {
+              r.hidden = f !== 'all' && r.dataset.kind !== f;
+            });
+          });
+        });
+      });
+    </script>
+
+    <style is:global>
+      .menu { display: flex; flex-direction: column; gap: 18px; font-size: 15px; line-height: 1.5; }
+      .menu .group { display: flex; flex-direction: column; }
+      .menu .pre { white-space: pre; }
+      .menu .line { display: flex; align-items: center; white-space: pre; }
+      .menu .line a, .menu .line button { min-height: 28px; display: inline-flex; align-items: center; }
+      .menu button { background: none; border: 0; padding: 0; font-size: 15px; text-decoration: underline; }
+      .menu button[aria-pressed='true'], .menu a.active { font-weight: 600; text-decoration: none; }
+    </style>
+  </body>
+</html>

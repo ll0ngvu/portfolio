@@ -1,0 +1,15 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Contact" section="contact">
+  <div class="contact">
+    <h1 class="page">Contact</h1>
+    <a class="mail" href="#">[you@email.com]</a>
+    <div class="meta more">GitHub · [Other links] · [City]</div>
+  </div>
+</Base>
+<style>
+  .contact { padding: 28px; display: flex; flex-direction: column; gap: 12px; }
+  .mail { font-size: 40px; font-weight: 500; letter-spacing: -0.02em; }
+  .more { font-size: 17px; }
+</style>

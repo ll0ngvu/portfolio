@@ -1,0 +1,29 @@
+:root {
+  --bg: #ffffff; --fg: #0e0e0e; --mute: #5c5c58; --line: #e7e7e3;
+}
+:root[data-theme='dark'] {
+  --bg: #0e0e0e; --fg: #f2f2ee; --mute: #a6a6a0; --line: #2a2a28;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: 'Inconsolata', monospace; font-size: 17px; line-height: 1.4;
+}
+a { color: var(--fg); }
+button { font: inherit; color: inherit; cursor: pointer; }
+.meta { font-size: 13px; color: var(--mute); }
+.shell { display: grid; height: 100vh; overflow: hidden; grid-template-columns: 200px minmax(0, 1fr); }
+.shell.three { grid-template-columns: 200px minmax(0, 1fr) 300px; }
+.panel { overflow-y: auto; height: 100%; }
+.side { border-right: 1px solid var(--fg); padding: 28px 16px 18px; display: flex; flex-direction: column; gap: 22px; }
+.rail { border-left: 1px solid var(--fg); padding: 24px 16px 40px; display: flex; flex-direction: column; overflow: hidden; }
+h1.page { font-size: 38px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; margin: 0 0 12px; }
+.ph { background: var(--line); display: flex; align-items: center; justify-content: center; color: var(--mute); font-size: 13px; }
+
+@media (max-width: 900px) {
+  .shell, .shell.three { display: block; height: auto; overflow: visible; }
+  .panel { height: auto; overflow: visible; }
+  .side { border-right: 0; border-bottom: 1px solid var(--fg); }
+  .rail { border-left: 0; border-top: 1px solid var(--fg); height: 70vh; }
+}

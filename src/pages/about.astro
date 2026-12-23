@@ -1,0 +1,20 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="About" section="about">
+  <div class="about">
+    <h1 class="page">About</h1>
+    <div class="text">
+      <p>[A few paragraphs in your own voice. I studied computing at the Australian National University, and I make things with p5.js, plugdata, SuperCollider, Python and SQL.]</p>
+      <p>[What draws you to visual and sound work.]</p>
+    </div>
+    <div class="ph photo">[Photo, optional]</div>
+  </div>
+</Base>
+<style>
+  .about { padding: 28px; display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 24px 32px; }
+  .about h1 { grid-column: 1 / -1; margin: 0; }
+  .text { display: flex; flex-direction: column; gap: 16px; font-size: 18px; }
+  p { margin: 0; }
+  .photo { aspect-ratio: 3 / 4; font-size: 12px; }
+</style>

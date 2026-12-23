@@ -126,15 +126,21 @@
       p.fill(ink.r, ink.g, ink.b);
       poly([...left, ...right]);
 
-      // Eye patches: tapered white ovals sitting just behind and above each eye.
-      p.fill(paper.r, paper.g, paper.b);
+      // Eye patches sit on the sides of the head, so from above only a sliver shows at each edge.
+      // Clip to the body so the white can never spill outside the silhouette.
+      const ec = p.drawingContext as CanvasRenderingContext2D;
+      ec.save();
+      ec.beginPath();
+      [...left, ...right].forEach((q, i) => (i ? ec.lineTo(q.x, q.y) : ec.moveTo(q.x, q.y)));
+      ec.closePath(); ec.clip();
+      ec.fillStyle = `rgb(${paper.r}, ${paper.g}, ${paper.b})`;
       for (const side of [-1, 1]) {
-        const c = at(sp, 0.2, side * 0.62, halfWidth(0.2) * W);
-        const a = Math.atan2(-sp[7].ty, -sp[7].tx) + side * 0.5;
-        p.push(); p.translate(c.x, c.y); p.rotate(a);
-        p.ellipse(0, 0, W * 0.95, W * 0.3);
-        p.pop();
+        const u = 0.19, i0 = Math.round(u * (N - 1));
+        const c = at(sp, u, side * 1.02, halfWidth(u) * W);
+        const a = Math.atan2(-sp[i0].ty, -sp[i0].tx) + side * 0.25; // long axis runs back along the head
+        ec.beginPath(); ec.ellipse(c.x, c.y, W * 0.55, W * 0.2, a, 0, Math.PI * 2); ec.fill();
       }
+      ec.restore();
     };
 
     const readTheme = () => {

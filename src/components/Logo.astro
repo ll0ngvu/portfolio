@@ -1,5 +1,5 @@
 ---
-// Two orcas swimming around each other, drawn live with p5.js (top-down view).
+// Two orcas circling each other, drawn live with p5.js (top-down view).
 ---
 <div class="logo" data-orca-logo role="img" aria-label="Two orcas swimming in a circle"></div>
 <style>
@@ -28,79 +28,20 @@
 
     type Pt = { x: number; y: number; nx: number; ny: number; tx: number; ty: number };
 
-    // Live state of one orca: a head that steers itself, and a trail the body follows.
-    type Orca = { x: number; y: number; h: number; v: number; beat: number; burst: number; seed: number; trail: { x: number; y: number }[] };
-    const orcas: Orca[] = [];
     const ink = { r: 8, g: 10, b: 14 }, paper = { r: 250, g: 250, b: 250 };
-    const angDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
-    const makeOrcas = () => {
-      orcas.length = 0;
-      for (let k = 0; k < 2; k++) {
-        const a = k * Math.PI + 0.4, R = S * 0.26;
-        const o: Orca = { x: Math.cos(a) * R, y: Math.sin(a) * R, h: a + Math.PI / 2, v: S * 0.2, beat: k * 2, burst: 0, seed: 40 * k + 7, trail: [] };
-        for (let i = 0; i < 60; i++) o.trail.push({ x: o.x - Math.cos(o.h) * i * S * 0.01, y: o.y - Math.sin(o.h) * i * S * 0.01 });
-        orcas.push(o);
-      }
-    };
-
-    // Steer by a mix of: a loose swirl around the middle, a wandering noise term, and avoiding the other orca.
-    const step = (o: Orca, other: Orca, t: number, dt: number) => {
-      const r = Math.hypot(o.x, o.y) || 1;
-      const R0 = S * (0.24 + 0.07 * (p.noise(o.seed, t * 0.07) - 0.5) * 2);
-      const tangent = Math.atan2(o.x, -o.y); // anticlockwise
-      const pull = Math.max(-1.1, Math.min(1.1, (r - R0) / (S * 0.12)));
-      let want = tangent - pull * 0.9; // drift in/out of the ring
-      let turn = angDiff(want, o.h) * 1.8 + (p.noise(o.seed + 50, t * 0.35) - 0.5) * 2.2;
-      const dx = o.x - other.x, dy = o.y - other.y, d = Math.hypot(dx, dy);
-      if (d < S * 0.28) turn += angDiff(Math.atan2(dy, dx), o.h) * (1 - d / (S * 0.28)) * 4;
-      if (r > S * 0.4) turn += angDiff(Math.atan2(-o.y, -o.x), o.h) * 4;
-      const maxTurn = 1.7;
-      o.h += Math.max(-maxTurn, Math.min(maxTurn, turn)) * dt;
-
-      // Speed: steady cruising with occasional bursts and glides, like real swimming bouts.
-      const n = p.noise(o.seed + 100, t * 0.16);
-      o.burst += ((n > 0.62 ? 1 : n < 0.4 ? -1 : 0) - o.burst) * Math.min(1, dt * 1.5);
-      const target = S * (0.2 + 0.1 * o.burst + 0.05 * (p.noise(o.seed + 7, t * 0.5) - 0.5));
-      o.v += (target - o.v) * Math.min(1, dt * 1.2);
-      o.x += Math.cos(o.h) * o.v * dt; o.y += Math.sin(o.h) * o.v * dt;
-
-      // Tail beat: faster and bigger when bursting, slows to a glide when coasting.
-      o.beat += dt * (3.0 + 2.8 * (o.v / (S * 0.3)));
-
-      const last = o.trail[0];
-      if (!last || Math.hypot(o.x - last.x, o.y - last.y) > S * 0.006) { o.trail.unshift({ x: o.x, y: o.y }); if (o.trail.length > 200) o.trail.pop(); }
-      else o.trail[0] = { x: o.x, y: o.y };
-    };
-
-    // Spine: walk back along the trail by arc length, then add a tail-weighted swimming wave.
-    const spine = (o: Orca, L: number, amp: number): Pt[] => {
+    // Spine of orca k: it follows a perfect circle, plus a tail-weighted swimming wave.
+    const spine = (k: number, t: number, L: number, R: number, amp: number): Pt[] => {
+      const head = t * 0.62 + k * Math.PI; // swimming anticlockwise
+      const phase = k * 1.3;
       const pts: Pt[] = [];
-      let ti = 0, acc = 0;
-      const tr = o.trail;
-      for (let i = 0; i < N; i++) {
-        const want = (i / (N - 1)) * L;
-        while (ti < tr.length - 2 && acc + Math.hypot(tr[ti + 1].x - tr[ti].x, tr[ti + 1].y - tr[ti].y) < want) {
-          acc += Math.hypot(tr[ti + 1].x - tr[ti].x, tr[ti + 1].y - tr[ti].y); ti++;
-        }
-        const a = tr[ti], b = tr[Math.min(tr.length - 1, ti + 1)];
-        const seg = Math.hypot(b.x - a.x, b.y - a.y) || 1, k = Math.max(0, Math.min(1, (want - acc) / seg));
-        pts.push({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, nx: 0, ny: 0, tx: 0, ty: 0 });
-      }
-      // Normals from the unwaved spine, then push each point sideways.
-      for (let i = 0; i < N; i++) {
-        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(N - 1, i + 1)];
-        let tx = a.x - b.x, ty = a.y - b.y;
-        const m = Math.hypot(tx, ty) || 1; tx /= m; ty /= m;
-        pts[i].tx = tx; pts[i].ty = ty; pts[i].nx = -ty; pts[i].ny = tx;
-      }
-      const power = 0.45 + 0.55 * Math.min(1.4, o.v / (S * 0.25));
       for (let i = 0; i < N; i++) {
         const u = i / (N - 1);
-        const w = amp * power * (0.1 + 0.9 * u * u) * Math.sin(u * 5.0 - o.beat);
-        pts[i].x += pts[i].nx * w; pts[i].y += pts[i].ny * w;
+        const a = head - (u * L) / R;
+        const env = 0.12 + 0.88 * u * u;
+        const r = R + amp * env * Math.sin(u * 5.2 - (t + phase) * 5.0);
+        pts.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, nx: 0, ny: 0, tx: 0, ty: 0 });
       }
-      // Recompute tangents on the waved spine.
       for (let i = 0; i < N; i++) {
         const a = pts[Math.max(0, i - 1)], b = pts[Math.min(N - 1, i + 1)];
         let tx = a.x - b.x, ty = a.y - b.y;
@@ -136,10 +77,10 @@
       p.endShape(p.CLOSE);
     };
 
-    const drawOrca = (o: Orca, t: number, L: number, W: number, amp: number) => {
-      const sp = spine(o, L, amp);
+    const drawOrca = (k: number, t: number, L: number, R: number, W: number, amp: number) => {
+      const sp = spine(k, t, L, R, amp);
       const BODY = 0.1;
-      const phase = o.seed;
+      const phase = k * 1.3;
 
       // Pectoral flippers: broad paddles swept back, flapping gently.
       p.noStroke(); p.fill(ink.r, ink.g, ink.b);
@@ -202,7 +143,6 @@
       }
     };
 
-    const sim = (t: number, dt: number) => { step(orcas[0], orcas[1], t, dt); step(orcas[1], orcas[0], t, dt); };
     const readTheme = () => {
       const dark = ((host.closest('[data-theme]') as HTMLElement | null)?.dataset.theme ?? document.documentElement.dataset.theme) === 'dark';
       // Orcas take the page's ink colour; the eye patches take its paper colour.
@@ -210,35 +150,29 @@
       else { Object.assign(ink, { r: 14, g: 14, b: 14 }); Object.assign(paper, { r: 255, g: 255, b: 255 }); }
     };
 
-    let last = 0, clock = 0;
     p.setup = () => {
       S = Math.round(host.clientWidth) || 168;
       p.createCanvas(S, S).parent(host);
       p.pixelDensity(Math.min(2, window.devicePixelRatio || 1));
       p.frameRate(60);
-      p.noiseSeed(11);
-      makeOrcas();
-      if (reduced) { for (let i = 0; i < 150; i++) { clock += 1 / 30; sim(clock, 1 / 30); } p.noLoop(); }
+      if (reduced) p.noLoop();
     };
 
     p.draw = () => {
-      if (!reduced) {
-        const now = p.millis() / 1000, dt = Math.min(0.05, now - last || 0.016);
-        last = now; clock += dt; sim(clock, dt);
-      }
+      const t = reduced ? 2.2 : p.millis() / 1000;
       readTheme();
       p.clear();
       p.translate(S / 2, S / 2);
       p.noStroke();
-      const L = S * 0.46, W = S * 0.052, amp = S * 0.03;
-      // Draw whichever orca is lower on screen last, so overlaps stay consistent.
-      const order = orcas[0].y < orcas[1].y ? [0, 1] : [1, 0];
-      order.forEach((i) => drawOrca(orcas[i], clock, L, W, amp));
+      const R = S * 0.265, L = S * 0.46, W = S * 0.052, amp = S * 0.028;
+      // Rear orca first so the nearer one overlaps it where they cross paths.
+      drawOrca(1, t, L, R, W, amp);
+      drawOrca(0, t, L, R, W, amp);
     };
 
     p.windowResized = () => {
       const s = Math.round(host.clientWidth);
-      if (s && s !== S) { const k = s / S; S = s; p.resizeCanvas(S, S); orcas.forEach((o) => { o.x *= k; o.y *= k; o.v *= k; o.trail = o.trail.map((q) => ({ x: q.x * k, y: q.y * k })); }); if (reduced) p.redraw(); }
+      if (s && s !== S) { S = s; p.resizeCanvas(S, S); if (reduced) p.redraw(); }
     };
   }, host);
 </script>

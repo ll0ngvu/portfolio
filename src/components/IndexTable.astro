@@ -18,7 +18,7 @@ const { compact = false, current } = Astro.props;
       <span>ID</span><span>Title</span>{!compact && <span>Tools</span>}<span>Year</span>
     </div>
     {projects.map((p) => (
-      <a class="row item" href={`/work/${p.id.toLowerCase()}/`} data-kind={p.kind} aria-current={p.id === current ? 'page' : undefined}>
+      <a class="row item" href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/work/${p.id.toLowerCase()}/`} data-kind={p.kind} aria-current={p.id === current ? 'page' : undefined}>
         <span class="meta">{p.id}</span>
         <span class="t">{p.title}</span>
         {!compact && <span class="meta">{p.tools}</span>}

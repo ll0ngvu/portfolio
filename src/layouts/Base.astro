@@ -6,10 +6,11 @@ import { projects } from '../data/projects';
 
 interface Props { title?: string; section: 'home' | 'work' | 'about' | 'notes' | 'contact'; current?: string }
 const { title, section, current } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const three = section !== 'home';
 const nav = [
-  ['home', 'Home', '/'], ['work', 'Work', `/work/${projects[0].id.toLowerCase()}/`],
-  ['about', 'About', '/about/'], ['notes', 'Notes', '/notes/'], ['contact', 'Contact', '/contact/'],
+  ['home', 'Home', `${base}/`], ['work', 'Work', `${base}/work/${projects[0].id.toLowerCase()}/`],
+  ['about', 'About', `${base}/about/`], ['notes', 'Notes', `${base}/notes/`], ['contact', 'Contact', `${base}/contact/`],
 ] as const;
 const pageTitle = title ? `${title} · Long Vu` : 'Long Vu';
 ---
@@ -33,7 +34,7 @@ const pageTitle = title ? `${title} · Long Vu` : 'Long Vu';
   <body>
     <div class={`shell ${three ? 'three' : ''}`}>
       <aside class="panel side">
-        <a href="/" aria-label="Home"><Logo /></a>
+        <a href={`${base}/`} aria-label="Home"><Logo /></a>
         <div class="menu">
           <div class="group">
             <div class="meta">~/site</div>

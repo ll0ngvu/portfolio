@@ -145,6 +145,37 @@
       ec.restore();
     };
 
+    // Where point u (0 = snout, 1 = tail) of orca k was at time t. Same circle-plus-wave as spine(), for one point.
+    const pointAt = (k: number, t: number, u: number, L: number, R: number, amp: number) => {
+      const a = t * 0.62 + k * Math.PI - (u * L) / R;
+      const r = R + amp * (0.12 + 0.88 * u * u) * Math.sin(u * 5.2 - (t + k * 1.3) * 5.0);
+      return { x: Math.cos(a) * r, y: Math.sin(a) * r };
+    };
+
+    // Ripples spread from where the orcas have been: a bow wave from each snout, and a pair of rings from each
+    // fluke stroke. Positions are re-derived from time, so each ring stays where it was made while it expands and fades.
+    const drawWake = (t: number, L: number, R: number, amp: number) => {
+      const LIFE = 2.4, SPEED = S * 0.09;
+      const rings = (period: number, u: number, strength: number, offset: number) => {
+        for (let k = 0; k < 2; k++) {
+          for (let j = Math.ceil((t - LIFE) / period); j * period <= t; j++) {
+            const te = j * period + offset, age = t - te;
+            if (age < 0 || age > LIFE) continue;
+            const q = pointAt(k, te, u, L, R, amp);
+            const f = age / LIFE, rad = 2 + age * SPEED;
+            const fade = Math.pow(1 - f, 1.6) * Math.min(1, age * 4) * strength;
+            p.strokeWeight(Math.max(0.5, S * 0.004));
+            p.stroke(ink.r, ink.g, ink.b, 255 * 0.15 * fade);
+            p.circle(q.x, q.y, rad * 2);
+          }
+        }
+      };
+      p.noFill();
+      rings(0.5, 0.02, 0.8, 0);          // bow wave from the snout
+      rings(0.63, 1.0, 1.0, 0.1);        // fluke strokes, two per tail beat
+      p.noStroke();
+    };
+
     const readTheme = () => {
       const dark = ((host.closest('[data-theme]') as HTMLElement | null)?.dataset.theme ?? document.documentElement.dataset.theme) === 'dark';
       // Orcas take the page's ink colour; the eye patches take its paper colour.
@@ -165,8 +196,9 @@
       readTheme();
       p.clear();
       p.translate(S / 2, S / 2);
-      p.noStroke();
       const R = S * 0.265, L = S * 0.46, W = S * 0.052, amp = S * 0.028;
+      drawWake(t, L, R, amp);
+      p.noStroke();
       // Rear orca first so the nearer one overlaps it where they cross paths.
       drawOrca(1, t, L, R, W, amp);
       drawOrca(0, t, L, R, W, amp);

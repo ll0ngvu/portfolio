@@ -128,23 +128,6 @@
       p.fill(ink.r, ink.g, ink.b);
       poly([...left, ...right]);
 
-      // Dorsal fin: orcas bank into the turn, so from above the fin leans out past the inner edge of the body,
-      // a tall falcate blade with a rounded front edge, a concave back edge and a swept-back tip.
-      {
-        const iu = Math.round(0.6 * (N - 1)), m = sp[iu];
-        const side = m.nx * -m.x + m.ny * -m.y > 0 ? 1 : -1; // towards the middle of the circle
-        const edge = (u: number, lat: number) => at(sp, u, side * lat, halfWidth(u) * W);
-        const b1 = edge(0.55, 0.5), b2 = edge(0.68, 0.55);
-        const nx = m.nx * side, ny = m.ny * side;
-        const e = edge(0.68, 1.0);
-        const tp = { x: e.x + nx * W * 0.95 - m.tx * W * 0.55, y: e.y + ny * W * 0.95 - m.ty * W * 0.55 };
-        p.fill(ink.r, ink.g, ink.b);
-        c.beginPath(); c.moveTo(b1.x, b1.y);
-        c.bezierCurveTo(b1.x + nx * W * 0.9, b1.y + ny * W * 0.9, tp.x + m.tx * W * 0.45, tp.y + m.ty * W * 0.45, tp.x, tp.y);
-        c.bezierCurveTo(tp.x + m.tx * W * 0.05 - nx * W * 0.35, tp.y + m.ty * W * 0.05 - ny * W * 0.35, b2.x + nx * W * 0.25, b2.y + ny * W * 0.25, b2.x, b2.y);
-        c.closePath(); c.fill();
-      }
-
       // Eye patches sit on the sides of the head, so from above only a sliver shows at each edge.
       // Clip to the body so the white can never spill outside the silhouette.
       const ec = p.drawingContext as CanvasRenderingContext2D;

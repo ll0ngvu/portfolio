@@ -10,7 +10,6 @@
     "astro": "astro"
   },
   "dependencies": {
-    "astro": "^7.5.3",
-    "p5": "^2.4.0"
+    "astro": "^7.5.3"
   }
 }

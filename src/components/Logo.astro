@@ -5,7 +5,8 @@
 ---
 <div class="logo" data-orca-logo transition:persist="orca-logo" role="img" aria-label="Two orcas swimming in a circle"></div>
 <style>
-  .logo { width: 140px; height: 140px; margin: 0 auto; contain: layout paint size; }
+  /* Fills the whole panel width (the panel is 200px with a 1px border), so the orcas sit close to its side borders. */
+  .logo { width: 199px; height: 199px; margin: -14px auto -30px; contain: layout paint size; }
   .logo :global(canvas) { display: block; width: 100%; height: 100%; }
 </style>
 <script>
@@ -32,7 +33,7 @@
     host.dataset.ready = '1';
 
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let S = Math.round(host.clientWidth) || 140;
+    let S = Math.round(host.clientWidth) || 199;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = Math.round(S * dpr);
@@ -194,13 +195,24 @@
       rings(0.45, 1.0, 1.0, 0.1); // fluke strokes
     };
 
+    const mask = (() => {
+      const g = c.createRadialGradient(0, 0, S * 0.36, 0, 0, S * 0.5);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)');
+      return g;
+    })();
+
     const draw = (t: number) => {
       readTheme();
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.clearRect(0, 0, S, S);
       c.translate(S / 2, S / 2);
-      const R = S * 0.265, L = S * 0.46, W = S * 0.052, amp = S * 0.028;
+      const R = S * 0.335, L = S * 0.5, W = S * 0.058, amp = S * 0.03;
       drawWake(t, L, R, amp);
+      // Fade the ripples out towards the edge so they never end in a hard line at the panel border.
+      c.globalCompositeOperation = 'destination-out';
+      c.fillStyle = mask;
+      c.fillRect(-S / 2, -S / 2, S, S);
+      c.globalCompositeOperation = 'source-over';
       // Rear orca first so the nearer one overlaps it where they cross paths.
       drawOrca(1, t, L, R, W, amp);
       drawOrca(0, t, L, R, W, amp);

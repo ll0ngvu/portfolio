@@ -47,7 +47,7 @@ const pageTitle = title ? `${title} · ll0ngvu` : 'll0ngvu';
   </head>
   <body transition:animate="none">
     <div class={`shell ${three ? 'three' : ''}`}>
-      <aside class={`panel side ${section === 'work' ? 'tight' : ''}`}>
+      <aside class={`panel side ${section === 'work' ? 'tight' : section === 'home' ? 'roomy' : ''}`}>
         <a href={`${base}/`} aria-label="Home" class="logo-link"><Logo /></a>
         <nav class="tree" aria-label="Site">
           <div class="tr"><span class="meta">~/</span></div>

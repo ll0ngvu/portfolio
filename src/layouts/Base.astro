@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import { ClientRouter } from 'astro:transitions';
 import Logo from '../components/Logo.astro';
 import IndexTable from '../components/IndexTable.astro';
 import { projects } from '../data/projects';
@@ -23,15 +24,21 @@ const pageTitle = title ? `${title} · Long Vu` : 'Long Vu';
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inconsolata:wght@400;500;600&display=swap" />
+    <ClientRouter fallback="none" />
     <script is:inline>
+      // Applies the saved theme on first load and again on the new document after each client-side page swap.
       (function () {
-        var t = localStorage.getItem('theme');
-        if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        document.documentElement.dataset.theme = t;
+        function apply(doc) {
+          var t = localStorage.getItem('theme');
+          if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          doc.documentElement.dataset.theme = t;
+        }
+        apply(document);
+        document.addEventListener('astro:before-swap', function (e) { apply(e.newDocument); });
       })();
     </script>
   </head>
-  <body>
+  <body transition:animate="none">
     <div class={`shell ${three ? 'three' : ''}`}>
       <aside class="panel side">
         <a href={`${base}/`} aria-label="Home"><Logo /></a>
@@ -76,35 +83,38 @@ const pageTitle = title ? `${title} · Long Vu` : 'Long Vu';
     </div>
 
     <script>
-      // Light / dark toggle
-      const root = document.documentElement;
-      const paint = () => {
+      // Runs on first load and after every client-side page swap.
+      document.addEventListener('astro:page-load', () => {
+        // Light / dark toggle
+        const root = document.documentElement;
+        const paint = () => {
+          document.querySelectorAll<HTMLButtonElement>('[data-theme-set]').forEach((b) => {
+            b.setAttribute('aria-pressed', String(b.dataset.themeSet === root.dataset.theme));
+          });
+        };
         document.querySelectorAll<HTMLButtonElement>('[data-theme-set]').forEach((b) => {
-          b.setAttribute('aria-pressed', String(b.dataset.themeSet === root.dataset.theme));
-        });
-      };
-      document.querySelectorAll<HTMLButtonElement>('[data-theme-set]').forEach((b) => {
-        b.addEventListener('click', () => {
-          root.dataset.theme = b.dataset.themeSet;
-          localStorage.setItem('theme', b.dataset.themeSet!);
-          paint();
-        });
-      });
-      paint();
-
-      // Index filters (All | Visual | Sound | Data)
-      document.querySelectorAll<HTMLElement>('[data-index]').forEach((idx) => {
-        const buttons = idx.querySelectorAll<HTMLButtonElement>('[data-filter]');
-        buttons.forEach((b) => {
           b.addEventListener('click', () => {
-            const f = b.dataset.filter;
-            buttons.forEach((o) => {
-              const on = o === b;
-              o.setAttribute('aria-pressed', String(on));
-              o.innerHTML = on ? `<b>${o.textContent}</b>` : o.textContent!;
-            });
-            idx.querySelectorAll<HTMLElement>('.item').forEach((r) => {
-              r.hidden = f !== 'all' && r.dataset.kind !== f;
+            root.dataset.theme = b.dataset.themeSet;
+            localStorage.setItem('theme', b.dataset.themeSet!);
+            paint();
+          });
+        });
+        paint();
+
+        // Index filters (All | Visual | Sound | Data)
+        document.querySelectorAll<HTMLElement>('[data-index]').forEach((idx) => {
+          const buttons = idx.querySelectorAll<HTMLButtonElement>('[data-filter]');
+          buttons.forEach((b) => {
+            b.addEventListener('click', () => {
+              const f = b.dataset.filter;
+              buttons.forEach((o) => {
+                const on = o === b;
+                o.setAttribute('aria-pressed', String(on));
+                o.innerHTML = on ? `<b>${o.textContent}</b>` : o.textContent!;
+              });
+              idx.querySelectorAll<HTMLElement>('.item').forEach((r) => {
+                r.hidden = f !== 'all' && r.dataset.kind !== f;
+              });
             });
           });
         });

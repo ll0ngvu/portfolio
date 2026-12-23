@@ -13,6 +13,13 @@ const nav = [
   ['home', 'Home', `${base}/`], ['work', 'Work', `${base}/work/${projects[0].id.toLowerCase()}/`],
   ['about', 'About', `${base}/about/`], ['notes', 'Notes', `${base}/notes/`], ['contact', 'Contact', `${base}/contact/`],
 ] as const;
+type Leaf = { label: string; href?: string; theme?: 'light' | 'dark'; active?: boolean };
+const folders: { name: string; kids: Leaf[] }[] = [
+  { name: 'site/', kids: nav.map(([key, label, href]) => ({ label, href, active: key === section })) },
+  { name: 'now/', kids: [{ label: 'making: [project]' }, { label: 'listening: [album]' }, { label: 'learning: [thing]' }] },
+  { name: 'links/', kids: [{ label: 'GitHub ↗', href: '#' }, { label: '[you@email.com]', href: '#' }] },
+  { name: 'appearance/', kids: [{ label: 'Light', theme: 'light' }, { label: 'Dark', theme: 'dark' }] },
+];
 const pageTitle = title ? `${title} · ll0ngvu` : 'll0ngvu';
 ---
 <!doctype html>
@@ -41,35 +48,33 @@ const pageTitle = title ? `${title} · ll0ngvu` : 'll0ngvu';
   </head>
   <body transition:animate="none">
     <div class={`shell ${three ? 'three' : ''}`}>
-      <aside class="panel side">
-        <a href={`${base}/`} aria-label="Home"><Logo /></a>
-        <div class="menu">
-          <div class="group">
-            <div class="meta">~/site</div>
-            {nav.map(([key, label, href], i) => (
-              <div class="line">
-                <span class="meta pre">{i === nav.length - 1 ? '└─ ' : '├─ '}</span>
-                <a href={href} class={key === section ? 'active' : ''} aria-current={key === section ? 'page' : undefined}>{label}</a>
-              </div>
-            ))}
-          </div>
-          <div class="group pre">
-            <div class="meta">~/now</div>
-            <div><span class="meta">├─ </span>making: [project]</div>
-            <div><span class="meta">├─ </span>listening: [album]</div>
-            <div><span class="meta">└─ </span>learning: [thing]</div>
-          </div>
-          <div class="group pre">
-            <div class="meta">~/links</div>
-            <div><span class="meta">├─ </span><a href="#">GitHub ↗</a></div>
-            <div><span class="meta">└─ </span><a href="#">[you@email.com]</a></div>
-          </div>
-          <div class="group pre">
-            <div class="meta">~/appearance</div>
-            <div class="line"><span class="meta">├─ </span><button type="button" data-theme-set="light">Light</button></div>
-            <div class="line"><span class="meta">└─ </span><button type="button" data-theme-set="dark">Dark</button></div>
-          </div>
-        </div>
+      <aside class={`panel side ${section === 'work' ? 'tight' : ''}`}>
+        <a href={`${base}/`} aria-label="Home" class="logo-link"><Logo /></a>
+        <nav class="tree" aria-label="Site">
+          <div class="tr"><span class="meta">~/</span></div>
+          {folders.map((f, fi) => {
+            const lastF = fi === folders.length - 1;
+            const trunk = lastF ? '   ' : '│  ';
+            return (
+              <>
+                <div class="tr"><span class="pre">{lastF ? '└─ ' : '├─ '}</span><span class="dir">{f.name}</span></div>
+                {f.kids.map((k, ki) => (
+                  <div class="tr">
+                    <span class="pre">{trunk + (ki === f.kids.length - 1 ? '└─ ' : '├─ ')}</span>
+                    {k.href ? (
+                      <a href={k.href} class={k.active ? 'active' : ''} aria-current={k.active ? 'page' : undefined}>{k.label}</a>
+                    ) : k.theme ? (
+                      <button type="button" data-theme-set={k.theme}>{k.label}</button>
+                    ) : (
+                      <span>{k.label}</span>
+                    )}
+                  </div>
+                ))}
+                {!lastF && <div class="tr gap" aria-hidden="true"><span class="pre">│</span></div>}
+              </>
+            );
+          })}
+        </nav>
       </aside>
 
       <main class="panel">
@@ -123,13 +128,13 @@ const pageTitle = title ? `${title} · ll0ngvu` : 'll0ngvu';
     </script>
 
     <style is:global>
-      .menu { display: flex; flex-direction: column; gap: 18px; font-size: 15px; line-height: 1.5; }
-      .menu .group { display: flex; flex-direction: column; }
-      .menu .pre { white-space: pre; }
-      .menu .line { display: flex; align-items: center; white-space: pre; }
-      .menu .line a, .menu .line button { min-height: 28px; display: inline-flex; align-items: center; }
-      .menu button { background: none; border: 0; padding: 0; font-size: 15px; text-decoration: underline; }
-      .menu button[aria-pressed='true'], .menu a.active { font-weight: 600; text-decoration: none; }
+      .tree { display: flex; flex-direction: column; margin-top: 12px; font-size: 14px; }
+      .tree .tr { display: flex; align-items: center; white-space: pre; min-height: 26px; }
+      .tree .tr.gap { min-height: 16px; }
+      .tree .pre { color: var(--mute); }
+      .tree .dir { color: var(--mute); font-weight: 500; }
+      .tree button { background: none; border: 0; padding: 0; font: inherit; text-align: left; text-decoration: underline; }
+      .tree button[aria-pressed='true'], .tree a.active { font-weight: 600; text-decoration: none; }
     </style>
   </body>
 </html>

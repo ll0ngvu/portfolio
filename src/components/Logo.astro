@@ -94,9 +94,9 @@
         c.save(); c.translate(base.x, base.y); c.rotate(a); c.scale(len, 1);
         c.beginPath();
         c.moveTo(0, -0.15 * wd);
-        c.bezierCurveTo(0.2, -1.0 * wd, 0.8, -1.15 * wd, 1.0, -0.1 * wd);
-        c.bezierCurveTo(1.0, 0.5 * wd, 0.75, 1.0 * wd, 0.5, 1.0 * wd);
-        c.bezierCurveTo(0.3, 1.0 * wd, 0.08, 0.55 * wd, 0, 0.15 * wd);
+        c.bezierCurveTo(0.3, -0.95 * wd, 0.8, -0.8 * wd, 1.0, 0.05 * wd);
+        c.bezierCurveTo(0.9, 0.55 * wd, 0.65, 1.0 * wd, 0.4, 1.0 * wd);
+        c.bezierCurveTo(0.2, 1.0 * wd, 0.05, 0.5 * wd, 0, 0.15 * wd);
         c.closePath(); c.fill();
         c.restore();
       }
@@ -126,20 +126,23 @@
       p.fill(ink.r, ink.g, ink.b);
       poly([...left, ...right]);
 
-      // Dorsal fin: orcas bank into the turn, so from above the fin leans out past the inner edge of the body,
-      // a tall falcate blade with a rounded front edge, a concave back edge and a swept-back tip.
+      // Dorsal fin: orcas bank into the turn, so from above the fin leans out past the inner edge of the body.
+      // It is asymmetric: a long, gently curved leading edge sweeps up to a sharp tip, and a much shorter,
+      // slightly concave trailing edge drops almost straight back down to the body.
       {
         const iu = Math.round(0.6 * (N - 1)), m = sp[iu];
         const side = m.nx * -m.x + m.ny * -m.y > 0 ? 1 : -1; // towards the middle of the circle
         const edge = (u: number, lat: number) => at(sp, u, side * lat, halfWidth(u) * W);
-        const b1 = edge(0.55, 0.5), b2 = edge(0.68, 0.55);
         const nx = m.nx * side, ny = m.ny * side;
-        const e = edge(0.68, 1.0);
-        const tp = { x: e.x + nx * W * 0.95 - m.tx * W * 0.55, y: e.y + ny * W * 0.95 - m.ty * W * 0.55 };
+        const H = W * 1.25;
+        const b1 = edge(0.5, 0.55), b2 = edge(0.64, 0.6);
+        const tip = { x: b2.x + nx * H - m.tx * W * 0.12, y: b2.y + ny * H - m.ty * W * 0.12 };
         p.fill(ink.r, ink.g, ink.b);
         c.beginPath(); c.moveTo(b1.x, b1.y);
-        c.bezierCurveTo(b1.x + nx * W * 0.9, b1.y + ny * W * 0.9, tp.x + m.tx * W * 0.45, tp.y + m.ty * W * 0.45, tp.x, tp.y);
-        c.bezierCurveTo(tp.x + m.tx * W * 0.05 - nx * W * 0.35, tp.y + m.ty * W * 0.05 - ny * W * 0.35, b2.x + nx * W * 0.25, b2.y + ny * W * 0.25, b2.x, b2.y);
+        c.bezierCurveTo(b1.x + nx * H * 0.55 + m.tx * W * 0.05, b1.y + ny * H * 0.55 + m.ty * W * 0.05,
+          tip.x + m.tx * W * 0.55 - nx * H * 0.25, tip.y + m.ty * W * 0.55 - ny * H * 0.25, tip.x, tip.y);
+        c.bezierCurveTo(tip.x - nx * H * 0.35 - m.tx * W * 0.08, tip.y - ny * H * 0.35 - m.ty * W * 0.08,
+          b2.x + nx * H * 0.25, b2.y + ny * H * 0.25, b2.x, b2.y);
         c.closePath(); c.fill();
       }
 

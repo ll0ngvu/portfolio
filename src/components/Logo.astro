@@ -24,7 +24,7 @@
       // Rounded, blunt head (elliptical), widest just behind the flippers, then a long taper to the tail stock.
       if (u < 0.32) { const k = (0.32 - u) / 0.32; return Math.sqrt(Math.max(0, 1 - k * k)); }
       const k = clamp01((u - 0.32) / 0.6);
-      return Math.pow(1 - smooth(Math.pow(k, 0.85)), 0.85) * 0.9 + 0.1;
+      return Math.pow(1 - smooth(Math.pow(k, 0.85)), 0.85) * 0.84 + 0.16;
     };
 
     type Pt = { x: number; y: number; nx: number; ny: number; tx: number; ty: number };
@@ -83,48 +83,65 @@
       const BODY = 0.1;
       const phase = k * 1.3;
 
-      // Pectoral flippers: big rounded paddles, angled outward and back, flapping gently.
+      // Pectoral flippers: broad paddles, narrow at the root and rounded at the tip, swept outward and back.
       p.noStroke(); p.fill(ink.r, ink.g, ink.b);
+      const c = p.drawingContext as CanvasRenderingContext2D;
       for (const side of [-1, 1]) {
-        const u = 0.34, i0 = Math.round(u * (N - 1));
-        const base = at(sp, u, side * 0.85, W * halfWidth(u));
-        const bx = -sp[i0].tx, by = -sp[i0].ty; // backward
-        const a = Math.atan2(base.ny * side * 0.75 + by * 0.65, base.nx * side * 0.75 + bx * 0.65) + side * 0.12 * Math.sin(t * 5 + side + phase);
-        const len = W * 1.55, wid = W * 0.5;
-        const c = p.drawingContext as CanvasRenderingContext2D;
-        c.save(); c.translate(base.x, base.y); c.rotate(a);
-        c.beginPath(); c.ellipse(len * 0.38, 0, len * 0.55, wid, 0, 0, Math.PI * 2); c.fill();
+        const u = 0.33, i0 = Math.round(u * (N - 1));
+        const base = at(sp, u, side * 0.8, W * halfWidth(u));
+        const a = Math.atan2(base.ny * side * 0.85 - sp[i0].ty * 0.5, base.nx * side * 0.85 - sp[i0].tx * 0.5) + side * 0.14 * Math.sin(t * 5 + side + phase);
+        const len = W * 1.75, wd = W * 0.55 * side;
+        c.save(); c.translate(base.x, base.y); c.rotate(a); c.scale(len, 1);
+        c.beginPath();
+        c.moveTo(0, -0.15 * wd);
+        c.bezierCurveTo(0.2, -1.0 * wd, 0.8, -1.15 * wd, 1.0, -0.1 * wd);
+        c.bezierCurveTo(1.0, 0.5 * wd, 0.75, 1.0 * wd, 0.5, 1.0 * wd);
+        c.bezierCurveTo(0.3, 1.0 * wd, 0.08, 0.55 * wd, 0, 0.15 * wd);
+        c.closePath(); c.fill();
         c.restore();
       }
 
-      // Tail flukes: two swept lobes, angled by the wave at the tail.
+      // Tail flukes: broad, swept-back lobes with pointed tips and a notch in the middle.
       const tail = at(sp, 1, 0, 1), pre = at(sp, 0.93, 0, 1);
       const dx = tail.x - pre.x, dy = tail.y - pre.y, dm = Math.hypot(dx, dy) || 1;
       const bx = dx / dm, by = dy / dm; // backward direction
       const lx = -by, ly = bx;
-      const span = W * 1.8, back = W * 0.95;
-      const c2 = p.drawingContext as CanvasRenderingContext2D;
-      c2.beginPath();
-      c2.moveTo(pre.x + lx * W * 0.08, pre.y + ly * W * 0.08);
-      c2.bezierCurveTo(tail.x + lx * span * 0.4, tail.y + ly * span * 0.4,
-        tail.x + lx * span * 0.9 + bx * back * 0.1, tail.y + ly * span * 0.9 + by * back * 0.1,
-        tail.x + lx * span + bx * back * 0.7, tail.y + ly * span + by * back * 0.7);
-      c2.bezierCurveTo(tail.x + lx * span * 0.55 + bx * back * 0.35, tail.y + ly * span * 0.55 + by * back * 0.35,
-        tail.x + lx * span * 0.2 + bx * back * 0.25, tail.y + ly * span * 0.2 + by * back * 0.25,
-        tail.x + bx * back * 0.1, tail.y + by * back * 0.1);
-      c2.bezierCurveTo(tail.x - lx * span * 0.2 + bx * back * 0.25, tail.y - ly * span * 0.2 + by * back * 0.25,
-        tail.x - lx * span * 0.55 + bx * back * 0.35, tail.y - ly * span * 0.55 + by * back * 0.35,
-        tail.x - lx * span + bx * back * 0.7, tail.y - ly * span + by * back * 0.7);
-      c2.bezierCurveTo(tail.x - lx * span * 0.9 + bx * back * 0.1, tail.y - ly * span * 0.9 + by * back * 0.1,
-        tail.x - lx * span * 0.4, tail.y - ly * span * 0.4,
-        pre.x - lx * W * 0.08, pre.y - ly * W * 0.08);
-      c2.closePath(); c2.fill();
+      const FK = 1.2; // fluke scale relative to body width
+      const P = (back: number, lat: number) => ({ x: tail.x + (bx * back + lx * lat) * W * FK, y: tail.y + (by * back + ly * lat) * W * FK });
+      const fl = (b1: number, l1: number, b2: number, l2: number, b3: number, l3: number) => {
+        const q1 = P(b1, l1), q2 = P(b2, l2), q3 = P(b3, l3);
+        c.bezierCurveTo(q1.x, q1.y, q2.x, q2.y, q3.x, q3.y);
+      };
+      c.beginPath();
+      const s0 = P(-0.25, 0.12); c.moveTo(s0.x, s0.y);
+      fl(0.05, 0.5, 0.2, 0.95, 0.8, 1.3);   // leading edge out to the right tip
+      fl(0.8, 0.95, 0.85, 0.5, 0.6, 0.04);  // trailing edge back to the notch
+      fl(0.85, -0.5, 0.8, -0.95, 0.8, -1.3); // ...and out to the left tip
+      fl(0.2, -0.95, 0.05, -0.5, -0.25, -0.12);
+      c.closePath(); c.fill();
 
       // Body silhouette.
-      const left = outline(sp, W, [], 1, 1, BODY * 0, 0.95);
-      const right = outline(sp, W, [], -1, 1, 0, 0.95).reverse();
+      const left = outline(sp, W, [], 1, 1, BODY * 0, 1);
+      const right = outline(sp, W, [], -1, 1, 0, 1).reverse();
       p.fill(ink.r, ink.g, ink.b);
       poly([...left, ...right]);
+
+      // Dorsal fin: orcas bank into the turn, so from above the fin leans out past the inner edge of the body,
+      // a tall falcate blade with a rounded front edge, a concave back edge and a swept-back tip.
+      {
+        const iu = Math.round(0.6 * (N - 1)), m = sp[iu];
+        const side = m.nx * -m.x + m.ny * -m.y > 0 ? 1 : -1; // towards the middle of the circle
+        const edge = (u: number, lat: number) => at(sp, u, side * lat, halfWidth(u) * W);
+        const b1 = edge(0.55, 0.5), b2 = edge(0.68, 0.55);
+        const nx = m.nx * side, ny = m.ny * side;
+        const e = edge(0.68, 1.0);
+        const tp = { x: e.x + nx * W * 0.95 - m.tx * W * 0.55, y: e.y + ny * W * 0.95 - m.ty * W * 0.55 };
+        p.fill(ink.r, ink.g, ink.b);
+        c.beginPath(); c.moveTo(b1.x, b1.y);
+        c.bezierCurveTo(b1.x + nx * W * 0.9, b1.y + ny * W * 0.9, tp.x + m.tx * W * 0.45, tp.y + m.ty * W * 0.45, tp.x, tp.y);
+        c.bezierCurveTo(tp.x + m.tx * W * 0.05 - nx * W * 0.35, tp.y + m.ty * W * 0.05 - ny * W * 0.35, b2.x + nx * W * 0.25, b2.y + ny * W * 0.25, b2.x, b2.y);
+        c.closePath(); c.fill();
+      }
 
       // Eye patches sit on the sides of the head, so from above only a sliver shows at each edge.
       // Clip to the body so the white can never spill outside the silhouette.

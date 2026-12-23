@@ -12,16 +12,16 @@ import IndexTable from '../components/IndexTable.astro';
       <div class="name">Long Vu</div>
       <p>Computing graduate from the Australian National University. I make generative visuals, sound pieces and small data projects with p5.js, plugdata, SuperCollider and Python.</p>
     </div>
-    <div class="pad list"><IndexTable /></div>
+    <div class="pad list"><IndexTable limit={8} /></div>
   </div>
 </Base>
 <style>
-  .home { display: flex; flex-direction: column; gap: 24px; padding: 28px 0 40px; height: 100%; }
+  .home { display: flex; flex-direction: column; gap: 24px; padding: 28px 0; height: 100%; }
   .pad { padding: 0 28px; width: 100%; max-width: 760px; margin: 0 auto; flex: none; }
-  .pad.list { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  .sketch { width: 100%; height: 170px; }
+  .pad.list { flex: 1; min-height: 200px; display: flex; flex-direction: column; }
+  .sketch { width: 100%; height: clamp(120px, calc(33.333vh - 78.2px), 420px); }
   .cap { display: flex; justify-content: space-between; padding-top: 8px; }
   .name { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.1; }
   .intro p { font-size: 16px; line-height: 1.6; margin: 6px 0 0; max-width: 560px; }
-  @media (max-width: 900px) { .home { height: auto; } .pad.list { height: 70vh; } }
+  @media (max-width: 900px) { .home { height: auto; } .sketch { height: 170px; } .pad.list { height: 70vh; } }
 </style>

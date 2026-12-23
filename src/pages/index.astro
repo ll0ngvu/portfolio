@@ -4,24 +4,35 @@ import IndexTable from '../components/IndexTable.astro';
 ---
 <Base section="home">
   <div class="home">
-    <div class="pad">
+    <div class="pad sketchwrap">
       <div class="ph sketch">[Live p5.js sketch]</div>
       <div class="meta cap"><span>SKETCH</span><span>[Sketch title] · [YEAR]</span></div>
     </div>
     <div class="pad intro">
-      <div class="name">Long Vu</div>
-      <p>Computing graduate from the Australian National University. I make generative visuals, sound pieces and small data projects with p5.js, plugdata, SuperCollider and Python.</p>
+      <div class="greet">Greetings</div>
+      <p>Hi, my name is <b>Long Vu</b> and this is my portfolio website.</p>
+      <div class="body">
+        <p>Computing graduate from the ANU. I make generative visuals, sound pieces and small data projects.</p>
+        <p>My tools are p5.js and Processing for visuals, plugdata and SuperCollider for sound.</p>
+        <p>Most of my work starts small: a rule, a pattern or a noise that I keep tweaking until it starts to surprise me.</p>
+        <p>This site collects those experiments, along with the sketches and recordings behind them.</p>
+        <p>Each project comes with short notes on how it was made and why.</p>
+        <p>Thanks for stopping by.</p>
+      </div>
     </div>
-    <div class="pad list"><IndexTable /></div>
+    <div class="pad list"><IndexTable limit={8} /></div>
   </div>
 </Base>
 <style>
-  .home { display: flex; flex-direction: column; gap: 22px; padding: 28px 0 40px; height: 100%; }
-  .pad { padding: 0 28px; flex: none; }
-  .pad.list { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  .sketch { width: 100%; height: 230px; }
+  .home { display: flex; flex-direction: column; gap: 24px; padding: 44px 0 28px; height: 100%; }
+  .pad { padding: 0 28px; width: 100%; max-width: 760px; margin: 0 auto; flex: none; }
+  .pad.sketchwrap { max-width: 560px; }
+  .pad.list { flex: 1; min-height: 200px; display: flex; flex-direction: column; }
+  /* The "Greetings" line sits one third of the way down the window; 94.2px = top padding 44 + gap 24 + caption 26.2 */
+  .sketch { width: 100%; height: clamp(100px, calc(33.333vh - 94.2px), 420px); }
   .cap { display: flex; justify-content: space-between; padding-top: 8px; }
-  .name { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.1; }
-  .intro p { font-size: 16px; margin: 6px 0 0; max-width: 560px; }
-  @media (max-width: 900px) { .home { height: auto; } .pad.list { height: 70vh; } }
+  .intro { font-size: 12px; line-height: 1.6; }
+  .intro p { margin: 0; }
+  .greet { text-align: center; margin-bottom: 22px; }
+  @media (max-width: 900px) { .home { height: auto; } .sketch { height: 170px; } .pad.list { height: 70vh; } }
 </style>

@@ -1,35 +1,210 @@
 ---
-// Static pixel-grid logo, generated at build time (placeholder for a future p5.js version).
-const hh = (c: number, r: number) => { const x = Math.sin(c * 12.9898 + r * 78.233) * 43758.5453; return x - Math.floor(x); };
-const wy = (w: number, c: number) => 3 + w * 5 + Math.round(2 * Math.sin(c * (0.3 + 0.07 * (w % 3)) + w * 1.7));
-const blocks: [number, number][] = [];
-for (let w = 0; w < 8; w++) for (let k = 0; k < 2; k++) {
-  const c = Math.floor(hh(w, k + 3) * 37);
-  blocks.push([c, wy(w, c) - 3 + Math.floor(hh(k, w) * 3) * 2]);
-}
-const shift: Record<number, number> = {};
-for (let r = 0; r < 40; r++) if (hh(r, 99) > 0.8) {
-  const o = (hh(r, 7) > 0.5 ? 1 : -1) * (2 + Math.floor(hh(r, 5) * 5));
-  shift[r] = o; if (r < 39) shift[r + 1] = o;
-}
-const bg = ['#1b2a5a', '#3a1d4f', '#0f3d3a', '#4a1626', '#1f3d1f', '#4a3216'];
-const wv = ['#b02a54', '#c0601f', '#3450c0', '#148c8c', '#7a3aa0', '#b8902a', '#2a8a3e', '#a82a68'];
-const pxAt = (c: number, r: number) => {
-  for (const [bx, by] of blocks) if (c >= bx && c < bx + 2 && r >= by && r < by + 2) return '#f2ead8';
-  for (let w = 0; w < 8; w++) { const y = wy(w, c); if ((r === y || r === y + 1) && hh(c, r) > 0.3) return wv[w]; }
-  let i = Math.floor((Math.sin(c * 0.21 + r * 0.13) + Math.sin(r * 0.27 - c * 0.09) + 2) / 4 * 6);
-  i = Math.max(0, Math.min(5, i));
-  return bg[(i + (hh(c, r + 50) > 0.82 ? 1 : 0)) % 6];
-};
-const cells: { x: number; y: number; fill: string }[] = [];
-for (let r = 0; r < 40; r++) for (let c = 0; c < 40; c++) {
-  const o = shift[r] || 0;
-  cells.push({ x: c * 4, y: r * 4, fill: pxAt(((c + o) % 40 + 40) % 40, r) });
-}
+// Two orcas circling each other, drawn live with p5.js (top-down view).
 ---
-<svg viewBox="0 0 159.2 159.2" width="100%" role="img" aria-label="Pixel grid logo" class="logo">
-  {cells.map((c) => <rect x={c.x} y={c.y} width="3.2" height="3.2" fill={c.fill} />)}
-</svg>
+<div class="logo" data-orca-logo role="img" aria-label="Two orcas swimming in a circle"></div>
 <style>
-  .logo { display: block; background: #000; }
+  .logo { width: 100%; aspect-ratio: 1; display: grid; place-items: center; }
+  .logo :global(canvas) { display: block; border-radius: 50%; }
 </style>
+<script>
+  import p5 from 'p5';
+
+  const host = document.querySelector<HTMLElement>('[data-orca-logo]')!;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  new p5((p: p5) => {
+    const N = 44; // spine points per orca
+    let S = 168;
+
+    const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+    const smooth = (v: number) => v * v * (3 - 2 * v);
+
+    // Half-width of the body along its length, u: 0 = snout, 1 = fluke notch.
+    const halfWidth = (u: number) => {
+      if (u < 0.3) { const k = (0.3 - u) / 0.3; return Math.pow(Math.max(0, 1 - k * k), 0.75); }
+      const k = clamp01((u - 0.3) / 0.62);
+      return Math.pow(1 - smooth(k), 0.9) * 0.97 + 0.03;
+    };
+
+    type Pt = { x: number; y: number; nx: number; ny: number; tx: number; ty: number };
+
+    // Build one orca's spine: it follows the circle, plus a tail-weighted swimming wave.
+    const spine = (head: number, t: number, L: number, R: number, amp: number): Pt[] => {
+      const pts: Pt[] = [];
+      for (let i = 0; i < N; i++) {
+        const u = i / (N - 1);
+        const s = u * L;
+        const a = head - s / R; // swimming anticlockwise
+        const env = 0.12 + 0.88 * u * u;
+        const wave = amp * env * Math.sin(u * 5.2 - t * 5.0);
+        const r = R + wave;
+        pts.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, nx: 0, ny: 0, tx: 0, ty: 0 });
+      }
+      for (let i = 0; i < N; i++) {
+        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(N - 1, i + 1)];
+        let tx = a.x - b.x, ty = a.y - b.y; // head-ward tangent
+        const m = Math.hypot(tx, ty) || 1; tx /= m; ty /= m;
+        pts[i].tx = tx; pts[i].ty = ty; pts[i].nx = -ty; pts[i].ny = tx;
+      }
+      return pts;
+    };
+
+    const at = (sp: Pt[], u: number, lat: number, w: number) => {
+      const f = clamp01(u) * (N - 1), i = Math.min(N - 2, Math.floor(f)), k = f - i;
+      const a = sp[i], b = sp[i + 1];
+      const x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k;
+      let nx = a.nx + (b.nx - a.nx) * k, ny = a.ny + (b.ny - a.ny) * k;
+      const m = Math.hypot(nx, ny) || 1; nx /= m; ny /= m;
+      return { x: x + nx * lat * w, y: y + ny * lat * w, nx, ny };
+    };
+
+    const outline = (sp: Pt[], W: number, ids: number[], side: number, sc: number, u0: number, u1: number) => {
+      void ids;
+      const out: { x: number; y: number }[] = [];
+      for (let i = 0; i <= 24; i++) {
+        const u = u0 + (u1 - u0) * (i / 24);
+        const q = at(sp, u, side * sc, halfWidth(u) * W);
+        out.push(q);
+      }
+      return out;
+    };
+
+    const poly = (pts: { x: number; y: number }[]) => {
+      p.beginShape();
+      pts.forEach((q) => p.vertex(q.x, q.y));
+      p.endShape(p.CLOSE);
+    };
+
+    const drawOrca = (head: number, t: number, L: number, R: number, W: number, amp: number, phase: number) => {
+      const sp = spine(head, t + phase, L, R, amp);
+      const BODY = 0.1;
+
+      // Pectoral flippers: broad paddles swept back, flapping gently.
+      p.noStroke(); p.fill(8, 10, 14);
+      for (const side of [-1, 1]) {
+        const u = 0.3, base = at(sp, u, side * 0.8, W * halfWidth(u));
+        const sweep = 0.9 + 0.15 * Math.sin(t * 5 + side + phase);
+        const fl = W * 0.85;
+        const tip = { x: base.x + (base.nx * side * 0.55 - sp[Math.round(u * (N - 1))].tx * sweep) * fl, y: base.y + (base.ny * side * 0.55 - sp[Math.round(u * (N - 1))].ty * sweep) * fl };
+        const tx = sp[Math.round(u * (N - 1))].tx, ty = sp[Math.round(u * (N - 1))].ty;
+        const c = p.drawingContext as CanvasRenderingContext2D;
+        c.beginPath();
+        c.moveTo(base.x + tx * W * 0.5, base.y + ty * W * 0.5);
+        c.bezierCurveTo(base.x + base.nx * side * W * 0.5 + tx * W * 0.4, base.y + base.ny * side * W * 0.5 + ty * W * 0.4,
+          tip.x + base.nx * side * W * 0.5, tip.y + base.ny * side * W * 0.5, tip.x, tip.y);
+        c.bezierCurveTo(tip.x - tx * W * 0.2, tip.y - ty * W * 0.2,
+          base.x - tx * W * 0.8, base.y - ty * W * 0.8, base.x - tx * W * 0.7, base.y - ty * W * 0.7);
+        c.closePath(); c.fill();
+      }
+
+      // Tail flukes: two swept lobes, angled by the wave at the tail.
+      const tail = at(sp, 1, 0, 1), pre = at(sp, 0.93, 0, 1);
+      const dx = tail.x - pre.x, dy = tail.y - pre.y, dm = Math.hypot(dx, dy) || 1;
+      const bx = dx / dm, by = dy / dm; // backward direction
+      const lx = -by, ly = bx;
+      const span = W * 1.55, back = W * 0.9;
+      const c2 = p.drawingContext as CanvasRenderingContext2D;
+      c2.beginPath();
+      c2.moveTo(pre.x + lx * W * 0.08, pre.y + ly * W * 0.08);
+      c2.bezierCurveTo(tail.x + lx * span * 0.4, tail.y + ly * span * 0.4,
+        tail.x + lx * span * 0.9 + bx * back * 0.1, tail.y + ly * span * 0.9 + by * back * 0.1,
+        tail.x + lx * span + bx * back * 0.7, tail.y + ly * span + by * back * 0.7);
+      c2.bezierCurveTo(tail.x + lx * span * 0.55 + bx * back * 0.35, tail.y + ly * span * 0.55 + by * back * 0.35,
+        tail.x + lx * span * 0.2 + bx * back * 0.25, tail.y + ly * span * 0.2 + by * back * 0.25,
+        tail.x + bx * back * 0.1, tail.y + by * back * 0.1);
+      c2.bezierCurveTo(tail.x - lx * span * 0.2 + bx * back * 0.25, tail.y - ly * span * 0.2 + by * back * 0.25,
+        tail.x - lx * span * 0.55 + bx * back * 0.35, tail.y - ly * span * 0.55 + by * back * 0.35,
+        tail.x - lx * span + bx * back * 0.7, tail.y - ly * span + by * back * 0.7);
+      c2.bezierCurveTo(tail.x - lx * span * 0.9 + bx * back * 0.1, tail.y - ly * span * 0.9 + by * back * 0.1,
+        tail.x - lx * span * 0.4, tail.y - ly * span * 0.4,
+        pre.x - lx * W * 0.08, pre.y - ly * W * 0.08);
+      c2.closePath(); c2.fill();
+
+      // Body silhouette.
+      const left = outline(sp, W, [], 1, 1, BODY * 0, 0.95);
+      const right = outline(sp, W, [], -1, 1, 0, 0.95).reverse();
+      p.fill(8, 10, 14);
+      poly([...left, ...right]);
+
+      // White flank / belly showing along each side behind the flippers.
+      p.fill(238, 240, 242);
+      for (const side of [-1, 1]) {
+        const edge = outline(sp, W, [], side, 1, 0.42, 0.82);
+        const inner = outline(sp, W, [], side, 0.58, 0.42, 0.82).reverse();
+        // Pinch both ends so it reads as a lens, not a band.
+        const lens = [...edge, ...inner].map((q, i, a) => {
+          const k = i < a.length / 2 ? i / (a.length / 2 - 1) : 1 - (i - a.length / 2) / (a.length / 2 - 1);
+          return { x: q.x, y: q.y, k };
+        });
+        p.beginShape();
+        lens.forEach((q) => p.vertex(q.x, q.y));
+        p.endShape(p.CLOSE);
+      }
+
+      // Grey saddle behind the dorsal fin.
+      p.fill(70, 76, 84, 200);
+      p.beginShape();
+      for (let i = 0; i <= 16; i++) { const u = 0.42 + 0.14 * (i / 16); const q = at(sp, u, 0.45 * Math.sin(Math.PI * i / 16), halfWidth(u) * W); p.vertex(q.x, q.y); }
+      for (let i = 16; i >= 0; i--) { const u = 0.42 + 0.14 * (i / 16); const q = at(sp, u, -0.45 * Math.sin(Math.PI * i / 16), halfWidth(u) * W); p.vertex(q.x, q.y); }
+      p.endShape(p.CLOSE);
+
+      // Dorsal fin, seen from above as a thin dark ridge with a lighter edge.
+      p.fill(2, 3, 5);
+      const d0 = at(sp, 0.36, 0, 1), d1 = at(sp, 0.46, 0, 1);
+      p.ellipse((d0.x + d1.x) / 2, (d0.y + d1.y) / 2, Math.hypot(d1.x - d0.x, d1.y - d0.y) * 1.05, W * 0.24);
+
+      // Eye patches: elongated white ovals above and behind the eye.
+      p.fill(250);
+      for (const side of [-1, 1]) {
+        const c = at(sp, 0.16, side * 0.62, halfWidth(0.16) * W);
+        const a = Math.atan2(sp[7].ty, sp[7].tx) + side * 0.35;
+        p.push(); p.translate(c.x, c.y); p.rotate(a);
+        p.ellipse(0, 0, W * 0.78, W * 0.3);
+        p.pop();
+        p.fill(8, 10, 14);
+        p.circle(c.x + sp[7].tx * W * 0.14 + c.nx * side * 0.0, c.y + sp[7].ty * W * 0.14, W * 0.07);
+        p.fill(250);
+      }
+    };
+
+    p.setup = () => {
+      S = Math.round(host.clientWidth) || 168;
+      p.createCanvas(S, S).parent(host);
+      p.pixelDensity(Math.min(2, window.devicePixelRatio || 1));
+      p.frameRate(60);
+      if (reduced) p.noLoop();
+    };
+
+    p.draw = () => {
+      const t = reduced ? 2.2 : p.millis() / 1000;
+      p.clear();
+      p.background(16, 44, 66);
+
+      // Soft ocean gradient and slow ripple rings.
+      const ctx = p.drawingContext as CanvasRenderingContext2D;
+      const g = ctx.createRadialGradient(S / 2, S / 2, S * 0.05, S / 2, S / 2, S * 0.55);
+      g.addColorStop(0, 'rgba(46,112,148,0.55)'); g.addColorStop(1, 'rgba(8,24,40,0.0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+
+      p.translate(S / 2, S / 2);
+      p.noFill(); p.stroke(255, 255, 255, 22); p.strokeWeight(1);
+      for (let i = 0; i < 3; i++) {
+        const k = ((t * 0.12 + i / 3) % 1);
+        p.stroke(255, 255, 255, 36 * (1 - k));
+        p.circle(0, 0, S * (0.3 + 0.62 * k));
+      }
+      p.noStroke();
+
+      const R = S * 0.265, L = S * 0.5, W = S * 0.052, amp = S * 0.028;
+      const head = t * 0.62;
+      // Rear orca first so the nearer one overlaps it where they cross paths.
+      drawOrca(head + Math.PI, t, L, R, W, amp, 1.3);
+      drawOrca(head, t, L, R, W, amp, 0);
+    };
+
+    p.windowResized = () => {
+      const s = Math.round(host.clientWidth);
+      if (s && s !== S) { S = s; p.resizeCanvas(S, S); if (reduced) p.redraw(); }
+    };
+  }, host);
+</script>

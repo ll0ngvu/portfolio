@@ -15,7 +15,7 @@
 
   const host = document.querySelector<HTMLElement>('[data-orca-logo]')!;
   const N = 44; // spine points per orca
-  const FRAME_MS = 1000 / 30;
+  const FRAME_MS = 1000 / 60; // follow the display up to 60fps (a 120Hz screen is held to 60)
 
   const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
   const smooth = (v: number) => v * v * (3 - 2 * v);
@@ -142,6 +142,23 @@
       c.save();
       c.clip();
       c.fillStyle = rgba(paper);
+
+      // Saddle patch: the pale marking on the back, just behind where the dorsal fin sits. Each orca gets its own
+      // slightly different, ragged-edged patch, as real orcas do. It is drawn in the same light colour as the eyes.
+      c.beginPath();
+      const lean = k ? 1 : -1;
+      for (let i = 0; i <= 20; i++) { // front edge, left to right
+        const l = -0.82 + (1.64 * i) / 20;
+        const q = at(sp, 0.45 + 0.03 * l * l, l, halfWidth(0.47) * W);
+        if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y);
+      }
+      for (let i = 20; i >= 0; i--) { // ragged rear edge, right to left
+        const l = -0.82 + (1.64 * i) / 20;
+        const u = 0.55 + 0.12 * (1 - 0.65 * l * l) + 0.03 * lean * l + 0.012 * Math.sin(l * 11 + k * 3) + 0.008 * Math.sin(l * 23 + k);
+        const q = at(sp, u, l, halfWidth(u) * W);
+        c.lineTo(q.x, q.y);
+      }
+      c.closePath(); c.fill();
       for (const side of [-1, 1]) {
         const u = 0.19, i0 = Math.round(u * (N - 1));
         const e = at(sp, u, side * 1.02, halfWidth(u) * W);
@@ -160,16 +177,19 @@
 
     // Ripples spread from where the orcas have been: a bow wave from each snout, and rings from each fluke
     // stroke. Positions are re-derived from time, so each ring stays where it was made while it expands and fades.
+    const CREST_PTS = 36;
+    const TH = Array.from({ length: CREST_PTS + 1 }, (_, i) => (i / CREST_PTS) * Math.PI * 2);
+    const COS = TH.map(Math.cos), SIN = TH.map(Math.sin);
     const drawWake = (t: number, L: number, R: number, amp: number) => {
       const LIFE = 2.8, SPEED = S * 0.09, CRESTS = 4, GAP = S * 0.024;
       // One wavering crest: a ring whose radius is nudged by a few harmonics, so it reads as water, not a compass circle.
       const crest = (q: XY, rad: number, a: number, seed: number, age: number) => {
         c.strokeStyle = rgba(ink, a);
         c.beginPath();
-        for (let i = 0; i <= 40; i++) {
-          const th = (i / 40) * Math.PI * 2;
+        for (let i = 0; i <= CREST_PTS; i++) {
+          const th = TH[i];
           const w = 1 + 0.028 * Math.sin(3 * th + seed) + 0.018 * Math.sin(5 * th + seed * 2.1 + age * 1.6) + 0.01 * Math.sin(9 * th + seed * 3.7 - age * 2.3) + 0.006 * Math.sin(14 * th + seed * 5.3 + age * 3.1);
-          const x = q.x + Math.cos(th) * rad * w, y = q.y + Math.sin(th) * rad * w;
+          const x = q.x + COS[i] * rad * w, y = q.y + SIN[i] * rad * w;
           if (i) c.lineTo(x, y); else c.moveTo(x, y);
         }
         c.stroke();
@@ -181,7 +201,10 @@
             if (age < 0 || age > LIFE) continue;
             const q = pointAt(k, te, u, L, R, amp);
             const f = age / LIFE, rad = 2 + age * SPEED;
-            const fade = Math.pow(1 - f, 1.4) * Math.min(1, age * 4) * strength;
+            // Fade each ring out before it reaches the panel edge, so it never ends in a hard line.
+            const edge = clamp01((S * 0.5 - (Math.hypot(q.x, q.y) + rad * 1.04)) / (S * 0.14));
+            const fade = Math.pow(1 - f, 1.4) * Math.min(1, age * 4) * strength * smooth(edge);
+            if (fade < 0.01) continue;
             // A small packet of crests per emission: each is fainter, thinner and closer in than the last, and
             // the spacing is slightly uneven, like a real wave train.
             const seed = j * 1.7 + k * 5 + u;
@@ -199,12 +222,6 @@
       rings(0.45, 1.0, 1.0, 0.1); // fluke strokes
     };
 
-    const mask = (() => {
-      const g = c.createRadialGradient(0, 0, S * 0.36, 0, 0, S * 0.5);
-      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)');
-      return g;
-    })();
-
     const draw = (t: number) => {
       readTheme();
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -212,11 +229,6 @@
       c.translate(S / 2, S / 2);
       const R = S * 0.275, L = S * 0.5, W = S * 0.058, amp = S * 0.03;
       drawWake(t, L, R, amp);
-      // Fade the ripples out towards the edge so they never end in a hard line at the panel border.
-      c.globalCompositeOperation = 'destination-out';
-      c.fillStyle = mask;
-      c.fillRect(-S / 2, -S / 2, S, S);
-      c.globalCompositeOperation = 'source-over';
       // Rear orca first so the nearer one overlaps it where they cross paths.
       drawOrca(1, t, L, R, W, amp);
       drawOrca(0, t, L, R, W, amp);
@@ -230,7 +242,7 @@
       raf = 0;
       if (!onScreen || document.hidden) return;
       raf = requestAnimationFrame(frame);
-      if (now - last < FRAME_MS - 1) return; // cap at ~30fps
+      if (now - last < FRAME_MS - 2) return; // cap at ~60fps
       last = now;
       draw(now / 1000);
     };

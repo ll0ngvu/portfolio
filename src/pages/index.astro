@@ -42,11 +42,12 @@ import IndexTable from '../components/IndexTable.astro';
   .home { display: flex; flex-direction: column; gap: 24px; padding: 44px 0 28px; height: 100%; }
   .pad { padding: 0 28px; width: 100%; max-width: 760px; margin: 0 auto; flex: none; }
   .pad.list { flex: 1; min-height: 200px; display: flex; flex-direction: column; }
-  /* The "Greetings" line sits one third of the way down the window; 94.2px = top padding 44 + gap 24 + caption 26.2 */
-  .sketch { width: 100%; height: clamp(100px, calc(33.333vh - 94.2px), 420px); }
+  /* The "Greetings" line sits one third of the way down the window; 94.2px = top padding 44 + gap 24 + caption 26.2; the sketch is 28px shorter than that, its top edge lowered by 28px */
+  .pad.sketchwrap { padding-top: 28px; } /* top edge 28px lower; bottom edge unchanged */
+  .sketch { width: 100%; height: clamp(72px, calc(33.333vh - 122.2px), 392px); }
   .cap { display: flex; justify-content: space-between; padding-top: 8px; }
   .intro { font-size: 12px; line-height: 1.6; }
   .intro p { margin: 0; line-height: 2.1; }
   .greet { text-align: center; margin-bottom: 22px; }
-  @media (max-width: 900px) { .home { height: auto; } .sketch { height: 170px; } .pad.list { height: 70vh; } }
+  @media (max-width: 900px) { .home { height: auto; } .sketch { height: 142px; } .pad.list { height: 70vh; } }
 </style>

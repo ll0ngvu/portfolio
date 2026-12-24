@@ -15,7 +15,7 @@
 
   const host = document.querySelector<HTMLElement>('[data-orca-logo]')!;
   const N = 44; // spine points per orca
-  const FRAME_MS = 1000 / 60; // follow the display up to 60fps (a 120Hz screen is held to 60)
+  const FRAME_MS = 1000 / 30;
 
   const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
   const smooth = (v: number) => v * v * (3 - 2 * v);
@@ -143,22 +143,43 @@
       c.clip();
       c.fillStyle = rgba(paper);
 
-      // Saddle patch: the pale marking on the back, just behind where the dorsal fin sits. Each orca gets its own
-      // slightly different, ragged-edged patch, as real orcas do. It is drawn in the same light colour as the eyes.
-      c.beginPath();
-      const lean = k ? 1 : -1;
-      for (let i = 0; i <= 20; i++) { // front edge, left to right
-        const l = -0.82 + (1.64 * i) / 20;
-        const q = at(sp, 0.45 + 0.03 * l * l, l, halfWidth(0.47) * W);
-        if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y);
+      // Saddle patch: the pale marking on the back behind the dorsal fin. It is an elongated heart, lobes towards
+      // the head and the point towards the tail, with a dark gap down the middle, and its edges fade out
+      // rather than ending in a hard line. Each orca's is slightly lopsided, as real ones are.
+      const heart: XY[] = [];
+      {
+        const U0 = 0.41, U1 = 0.69, UC = (U0 + U1) / 2; // head-most lobe edge, tail-most point
+        const lop = k ? 1.1 : 0.92; // one lobe a little bigger than the other
+        const draw = (sc: number) => {
+          c.beginPath();
+          for (let i = 0; i < 48; i++) {
+            const th = (i / 48) * Math.PI * 2;
+            const hx = 16 * Math.pow(Math.sin(th), 3);
+            const hy = 13 * Math.cos(th) - 5 * Math.cos(2 * th) - 2 * Math.cos(3 * th) - Math.cos(4 * th);
+            const yn = (hy + 17) / 29; // 0 = point, 1 = top of the lobes
+            let l = (hx / 16) * 0.8 * (hx > 0 ? lop : 2 - lop);
+            let u = U1 - yn * (U1 - U0);
+            u = UC + (u - UC) * sc; l *= sc;
+            const q = at(sp, u, l, halfWidth(u) * W);
+            if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y);
+          }
+          c.closePath(); c.fill();
+        };
+        // Stack a few shrinking copies at low opacity: solid in the middle, soft at the edge.
+        const base = c.fillStyle;
+        for (let n = 0; n < 8; n++) { c.fillStyle = rgba(paper, 0.22); draw(1.04 - n * 0.075); }
+        c.fillStyle = base;
+        // The gap: a thin dark strip down the middle, closing towards the point of the heart.
+        c.fillStyle = rgba(ink);
+        c.beginPath();
+        const g: XY[] = [];
+        for (let i = 0; i <= 10; i++) { const u = U0 - 0.02 + ((U1 - U0 - 0.06) * i) / 10; const w = 0.2 * (1 - i / 10) + 0.03; g.push(at(sp, u, w, halfWidth(u) * W)); }
+        for (let i = 10; i >= 0; i--) { const u = U0 - 0.02 + ((U1 - U0 - 0.06) * i) / 10; const w = 0.2 * (1 - i / 10) + 0.03; g.push(at(sp, u, -w, halfWidth(u) * W)); }
+        g.forEach((q, i) => (i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y)));
+        c.closePath(); c.fill();
+        c.fillStyle = rgba(paper);
       }
-      for (let i = 20; i >= 0; i--) { // ragged rear edge, right to left
-        const l = -0.82 + (1.64 * i) / 20;
-        const u = 0.55 + 0.12 * (1 - 0.65 * l * l) + 0.03 * lean * l + 0.012 * Math.sin(l * 11 + k * 3) + 0.008 * Math.sin(l * 23 + k);
-        const q = at(sp, u, l, halfWidth(u) * W);
-        c.lineTo(q.x, q.y);
-      }
-      c.closePath(); c.fill();
+      void heart;
       for (const side of [-1, 1]) {
         const u = 0.19, i0 = Math.round(u * (N - 1));
         const e = at(sp, u, side * 1.02, halfWidth(u) * W);
@@ -242,7 +263,7 @@
       raf = 0;
       if (!onScreen || document.hidden) return;
       raf = requestAnimationFrame(frame);
-      if (now - last < FRAME_MS - 2) return; // cap at ~60fps
+      if (now - last < FRAME_MS - 1) return; // cap at ~30fps
       last = now;
       draw(now / 1000);
     };

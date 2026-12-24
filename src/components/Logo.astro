@@ -161,14 +161,14 @@
     // Ripples spread from where the orcas have been: a bow wave from each snout, and rings from each fluke
     // stroke. Positions are re-derived from time, so each ring stays where it was made while it expands and fades.
     const drawWake = (t: number, L: number, R: number, amp: number) => {
-      const LIFE = 2.8, SPEED = S * 0.09, CRESTS = 3, GAP = S * 0.024;
+      const LIFE = 2.8, SPEED = S * 0.09, CRESTS = 4, GAP = S * 0.024;
       // One wavering crest: a ring whose radius is nudged by a few harmonics, so it reads as water, not a compass circle.
       const crest = (q: XY, rad: number, a: number, seed: number, age: number) => {
         c.strokeStyle = rgba(ink, a);
         c.beginPath();
         for (let i = 0; i <= 40; i++) {
           const th = (i / 40) * Math.PI * 2;
-          const w = 1 + 0.028 * Math.sin(3 * th + seed) + 0.018 * Math.sin(5 * th + seed * 2.1 + age * 1.6) + 0.01 * Math.sin(9 * th + seed * 3.7 - age * 2.3);
+          const w = 1 + 0.028 * Math.sin(3 * th + seed) + 0.018 * Math.sin(5 * th + seed * 2.1 + age * 1.6) + 0.01 * Math.sin(9 * th + seed * 3.7 - age * 2.3) + 0.006 * Math.sin(14 * th + seed * 5.3 + age * 3.1);
           const x = q.x + Math.cos(th) * rad * w, y = q.y + Math.sin(th) * rad * w;
           if (i) c.lineTo(x, y); else c.moveTo(x, y);
         }
@@ -182,15 +182,19 @@
             const q = pointAt(k, te, u, L, R, amp);
             const f = age / LIFE, rad = 2 + age * SPEED;
             const fade = Math.pow(1 - f, 1.4) * Math.min(1, age * 4) * strength;
-            // A small packet of crests per emission, each fainter and closer in than the last.
+            // A small packet of crests per emission: each is fainter, thinner and closer in than the last, and
+            // the spacing is slightly uneven, like a real wave train.
+            const seed = j * 1.7 + k * 5 + u;
+            let r = rad;
             for (let n = 0; n < CRESTS; n++) {
-              const r = rad - n * GAP * (0.7 + f);
-              if (r > 1) crest(q, r, 0.34 * fade * (1 - n * 0.3), j * 1.7 + k * 5 + u, age);
+              c.lineWidth = LW * (1 - 0.17 * n);
+              if (r > 1) crest(q, r, 0.42 * fade * (1 - n * 0.24), seed, age);
+              r -= GAP * (0.7 + f) * (1 + 0.28 * Math.sin(seed * 2.9 + n * 2.3));
             }
           }
         }
       };
-      c.lineWidth = Math.max(0.5, S * 0.0038);
+      const LW = Math.max(0.5, S * 0.0042);
       rings(0.32, 0.02, 0.9, 0); // bow wave from the snout
       rings(0.45, 1.0, 1.0, 0.1); // fluke strokes
     };

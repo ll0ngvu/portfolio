@@ -15,7 +15,7 @@
 
   const host = document.querySelector<HTMLElement>('[data-orca-logo]')!;
   const N = 44; // spine points per orca
-  const FRAME_MS = 1000 / 30;
+  const FRAME_MS = 1000 / 45; // target ~45fps; on a 60Hz screen that is three frames out of every four
 
   const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
   const smooth = (v: number) => v * v * (3 - 2 * v);
@@ -167,7 +167,7 @@
         };
         // Stack a few shrinking copies at low opacity: solid in the middle, soft at the edge.
         const base = c.fillStyle;
-        for (let n = 0; n < 8; n++) { c.fillStyle = rgba(paper, 0.22); draw(1.04 - n * 0.075); }
+        for (let n = 0; n < 8; n++) { c.fillStyle = rgba(paper, 0.22); draw(1.02 - n * 0.055); }
         c.fillStyle = base;
         // The gap: a thin dark strip down the middle, closing towards the point of the heart.
         c.fillStyle = rgba(ink);
@@ -258,13 +258,14 @@
     if (reduced) { draw(2.2); return; }
 
     // Run only while the logo is on screen and the tab is visible.
-    let raf = 0, last = 0, onScreen = true;
+    let raf = 0, due = 0, onScreen = true;
     const frame = (now: number) => {
       raf = 0;
       if (!onScreen || document.hidden) return;
       raf = requestAnimationFrame(frame);
-      if (now - last < FRAME_MS - 1) return; // cap at ~30fps
-      last = now;
+      if (now < due - 2) return; // not due yet: skip this display frame
+      due = Math.max(due + FRAME_MS, now - FRAME_MS); // keep the long-run average on target, don't pile up
+
       draw(now / 1000);
     };
     const wake = () => { if (!raf && onScreen && !document.hidden) raf = requestAnimationFrame(frame); };

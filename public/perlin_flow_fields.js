@@ -236,11 +236,16 @@ window.FLOW_OPTIONS = {
         hollow();
 
         var colors = o.colors; // same in light and dark mode
-        var paths = colors.map(function () { return new Path2D(); });
         var R = o.radius * 0.25, reach = o.radius * o.radius * 1.6, s = o.strength;
         var on = m.on && s > 0;
 
-        for (var i = 0; i < parts.length; i++) {
+        // One path per colour, drawn straight onto the context: no per-frame Path2D or array objects to collect.
+        ctx.lineCap = 'butt';
+        ctx.lineWidth = o.width;
+        ctx.globalAlpha = o.opacity;
+        for (var ci = 0; ci < colors.length; ci++) {
+        ctx.beginPath();
+        for (var i = ci; i < parts.length; i += colors.length) {
           var q = parts[i];
           var gx = q.x / CELL, gy = q.y / CELL, ix = gx | 0, iy = gy | 0;
           var fx = gx - ix, fy = gy - iy, k = iy * cols + ix, l = k + cols;
@@ -275,9 +280,8 @@ window.FLOW_OPTIONS = {
                 // run the last stretch straight in, so lines finish on the pointer's tip,
                 // then start again nearby so the stream never runs dry
                 if (d <= o.speed * boost + 2) {
-                  var last = paths[i % paths.length];
-                  last.moveTo(q.x, q.y);
-                  last.lineTo(m.x, m.y);
+                  ctx.moveTo(q.x, q.y);
+                  ctx.lineTo(m.x, m.y);
                   var a = Math.random() * 6.283, rr = o.radius * (0.3 + 0.7 * Math.random());
                   q.x = Math.min(W - 1, Math.max(0, m.x + Math.cos(a) * rr));
                   q.y = Math.min(H - 1, Math.max(0, m.y + Math.sin(a) * rr));
@@ -299,18 +303,12 @@ window.FLOW_OPTIONS = {
 
           var x = q.x + vx * o.speed * boost, y = q.y + vy * o.speed * boost;
           if (--q.life < 0 || x < 0 || y < 0 || x >= W || y >= H) { spawn(q); continue; }
-          var path = paths[i % paths.length];
-          path.moveTo(q.x, q.y);
-          path.lineTo(x, y);
+          ctx.moveTo(q.x, q.y);
+          ctx.lineTo(x, y);
           q.x = x; q.y = y;
         }
-
-        ctx.lineCap = 'butt';
-        ctx.lineWidth = o.width;
-        ctx.globalAlpha = o.opacity;
-        for (var c = 0; c < paths.length; c++) {
-          ctx.strokeStyle = colors[c];
-          ctx.stroke(paths[c]);
+        ctx.strokeStyle = colors[ci];
+        ctx.stroke();
         }
         ctx.globalAlpha = 1;
 

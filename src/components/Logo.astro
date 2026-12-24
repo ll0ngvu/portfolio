@@ -210,7 +210,7 @@
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.clearRect(0, 0, S, S);
       c.translate(S / 2, S / 2);
-      const R = S * 0.305, L = S * 0.5, W = S * 0.058, amp = S * 0.03;
+      const R = S * 0.275, L = S * 0.5, W = S * 0.058, amp = S * 0.03;
       drawWake(t, L, R, amp);
       // Fade the ripples out towards the edge so they never end in a hard line at the panel border.
       c.globalCompositeOperation = 'destination-out';

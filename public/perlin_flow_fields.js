@@ -74,7 +74,26 @@
 })();
 /* Perlin noise flow field that reacts to the cursor.
    Use: <div id="flow-sketch"></div> plus this script. It loads p5.js itself.
-   Settings are in DEFAULTS below. */
+   Your settings are in the block just below. */
+// ===== YOUR SETTINGS =====
+// To change the look, replace this whole block with "Copy settings" from the playground.
+window.FLOW_OPTIONS = {
+  "mode": "attract",
+  "particles": 24000,
+  "trail": 500,
+  "speed": 1.5,
+  "width": 1,
+  "opacity": 0.4,
+  "noiseScale": 0.0024,
+  "curl": 3,
+  "drift": 1.5,
+  "radius": 200,
+  "pull": 1,
+  "strength": 1,
+  "colors": ["#4fd1a5", "#6ec6ff", "#a78bfa", "#f9a8d4"]
+};
+// ===== END OF SETTINGS =====
+
 (function () {
   if (window.flowSketchLoaded) return;
   window.flowSketchLoaded = true;
@@ -93,7 +112,6 @@
     pull: 1,           // how fast lines rush to the cursor in 'attract'
     strength: 1,         // 0 to 2
     colors: ['#4fd1a5', '#6ec6ff', '#a78bfa', '#f9a8d4'],
-    lightColors: ['#0f766e', '#1d4ed8', '#6d28d9', '#be185d'],
     theme: 'auto',       // 'auto' | 'light' | 'dark'
     seed: 7
   };
@@ -217,7 +235,7 @@
         fade();
         hollow();
 
-        var colors = dark ? o.colors : o.lightColors;
+        var colors = o.colors; // same in light and dark mode
         var paths = colors.map(function () { return new Path2D(); });
         var R = o.radius * 0.25, reach = o.radius * o.radius * 1.6, s = o.strength;
         var on = m.on && s > 0;

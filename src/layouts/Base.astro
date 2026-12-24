@@ -62,8 +62,10 @@ const pageTitle = title ? `${title} · ll0ngvu` : 'll0ngvu';
                     <span class="pre">{trunk + (ki === f.kids.length - 1 ? '└─ ' : '├─ ')}</span>
                     {k.href ? (
                       <a href={k.href} class={k.active ? 'active' : ''} aria-current={k.active ? 'page' : undefined}>{k.label}</a>
+                      <svg class="arr" width="20" height="12" viewBox="0 0 20 12" aria-hidden="true"><path d="M5 1.5 L1 6 L5 10.5 M1 6 H20" fill="none" stroke="currentColor" stroke-width="1.1" /></svg>
                     ) : k.theme ? (
                       <button type="button" data-theme-set={k.theme}>{k.label}</button>
+                      <svg class="arr" width="20" height="12" viewBox="0 0 20 12" aria-hidden="true"><path d="M5 1.5 L1 6 L5 10.5 M1 6 H20" fill="none" stroke="currentColor" stroke-width="1.1" /></svg>
                     ) : (
                       <span>{k.label}</span>
                     )}
@@ -132,8 +134,11 @@ const pageTitle = title ? `${title} · ll0ngvu` : 'll0ngvu';
       .tree .tr.gap { min-height: 16px; }
       .tree .pre { color: var(--mute); }
       .tree .dir { color: var(--mute); font-weight: 500; }
-      .tree button { background: none; border: 0; padding: 0; font: inherit; text-align: left; text-decoration: underline; }
-      .tree button[aria-pressed='true'], .tree a.active { font-weight: 600; text-decoration: none; }
+      .tree a { text-decoration: none; }
+      .tree button { background: none; border: 0; padding: 0; font: inherit; text-align: left; text-decoration: none; }
+      /* The selected item is marked by an arrow to its right, pointing back at the text. */
+      .tree .arr { display: none; margin-left: 6px; flex: none; }
+      .tree a.active + .arr, .tree button[aria-pressed='true'] + .arr { display: block; }
     </style>
   </body>
 </html>

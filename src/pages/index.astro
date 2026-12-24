@@ -5,8 +5,8 @@ import IndexTable from '../components/IndexTable.astro';
 <Base section="home">
   <div class="home">
     <div class="pad sketchwrap">
-      <div id="flow-sketch" class="sketch"></div>
-      <div class="meta cap"><span>SKETCH</span><span>Perlin flow field · 2026</span></div>
+      <div class="ph sketch">[Live p5.js sketch]</div>
+      <div class="meta cap"><span>SKETCH</span><span>[Sketch title] · [YEAR]</span></div>
     </div>
     <div class="pad intro">
       <div class="greet">Greetings</div>
@@ -23,25 +23,9 @@ import IndexTable from '../components/IndexTable.astro';
     <div class="pad list"><IndexTable limit={7} /></div>
   </div>
 </Base>
-<script is:inline define:vars={{ src: `${import.meta.env.BASE_URL.replace(/\/$/, '')}/perlin_flow_fields.js` }}>
-  // Load the sketch (and p5.js, which it fetches itself) only after the page has
-  // finished loading and the browser is idle, so it never delays first paint.
-  (function () {
-    if (window.flowSketchLoaded) return; // already loaded; it re-mounts itself on navigation
-    function load() {
-      if (window.flowSketchLoaded || document.querySelector('script[data-flow]')) return;
-      var s = document.createElement('script');
-      s.src = src; s.async = true; s.setAttribute('data-flow', '');
-      document.head.appendChild(s);
-    }
-    function idle() { (window.requestIdleCallback || function (f) { setTimeout(f, 200); })(load, { timeout: 2000 }); }
-    if (document.readyState === 'complete') idle(); else addEventListener('load', idle, { once: true });
-  })();
-</script>
 <style>
   .home { display: flex; flex-direction: column; gap: 24px; padding: 44px 0 28px; height: 100%; }
   .pad { padding: 0 28px; width: 100%; max-width: 760px; margin: 0 auto; flex: none; }
-  .pad.sketchwrap { max-width: 560px; }
   .pad.list { flex: 1; min-height: 200px; display: flex; flex-direction: column; }
   /* The "Greetings" line sits one third of the way down the window; 94.2px = top padding 44 + gap 24 + caption 26.2 */
   .sketch { width: 100%; height: clamp(100px, calc(33.333vh - 94.2px), 420px); }

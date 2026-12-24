@@ -39,6 +39,10 @@ const pageTitle = title ? `${title} · ll0ngvu` : 'll0ngvu';
           var t = localStorage.getItem('theme');
           if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
           doc.documentElement.dataset.theme = t;
+          // Folders the visitor has collapsed in the tree stay collapsed from page to page.
+          var c = '';
+          try { c = (JSON.parse(localStorage.getItem('tree-collapsed') || '[]') || []).join(' '); } catch (e) {}
+          doc.documentElement.dataset.collapsed = c;
         }
         apply(document);
         document.addEventListener('astro:before-swap', function (e) { apply(e.newDocument); });
@@ -56,7 +60,8 @@ const pageTitle = title ? `${title} · ll0ngvu` : 'll0ngvu';
             const trunk = lastF ? '   ' : '│  ';
             return (
               <>
-                <div class="tr"><span class="pre">{lastF ? '└─ ' : '├─ '}</span><span class="dir">{f.name}</span></div>
+                <div class="folder" data-folder={f.name.replace('/', '')}>
+                <div class="tr"><span class="pre">{lastF ? '└─ ' : '├─ '}</span><button type="button" class="dir" aria-expanded="true" data-toggle-folder={f.name.replace('/', '')}>{f.name}</button><span class="more" aria-hidden="true"> …</span></div>
                 {f.kids.map((k, ki) => (
                   <div class="tr">
                     <span class="pre">{trunk + (ki === f.kids.length - 1 ? '└─ ' : '├─ ')}</span>
@@ -71,6 +76,7 @@ const pageTitle = title ? `${title} · ll0ngvu` : 'll0ngvu';
                     )}
                   </div>
                 ))}
+                </div>
                 {!lastF && <div class="tr gap" aria-hidden="true"><span class="pre">│</span></div>}
               </>
             );
@@ -108,6 +114,25 @@ const pageTitle = title ? `${title} · ll0ngvu` : 'll0ngvu';
         });
         paint();
 
+        // Collapsible tree folders (state is kept in localStorage and mirrored on <html data-collapsed>)
+        const paintFolders = () => {
+          const closed = (root.dataset.collapsed || '').split(' ');
+          document.querySelectorAll<HTMLButtonElement>('[data-toggle-folder]').forEach((b) => {
+            b.setAttribute('aria-expanded', String(!closed.includes(b.dataset.toggleFolder!)));
+          });
+        };
+        document.querySelectorAll<HTMLButtonElement>('[data-toggle-folder]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const name = b.dataset.toggleFolder!;
+            const closed = (root.dataset.collapsed || '').split(' ').filter(Boolean);
+            const next = closed.includes(name) ? closed.filter((n) => n !== name) : [...closed, name];
+            root.dataset.collapsed = next.join(' ');
+            try { localStorage.setItem('tree-collapsed', JSON.stringify(next)); } catch (e) {}
+            paintFolders();
+          });
+        });
+        paintFolders();
+
         // Index filters (All | Visual | Sound | Data)
         document.querySelectorAll<HTMLElement>('[data-index]').forEach((idx) => {
           const buttons = idx.querySelectorAll<HTMLButtonElement>('[data-filter]');
@@ -133,7 +158,16 @@ const pageTitle = title ? `${title} · ll0ngvu` : 'll0ngvu';
       .tree .tr { display: flex; align-items: center; white-space: pre; min-height: 26px; }
       .tree .tr.gap { min-height: 16px; }
       .tree .pre { color: var(--mute); }
-      .tree .dir { color: var(--mute); font-weight: 500; }
+      .tree button.dir { color: var(--mute); font-weight: 500; }
+      .tree .more { color: var(--mute); display: none; }
+      html[data-collapsed~='site'] .folder[data-folder='site'] > .tr:not(:first-child) { display: none; }
+      html[data-collapsed~='site'] .folder[data-folder='site'] .more { display: inline; }
+      html[data-collapsed~='now'] .folder[data-folder='now'] > .tr:not(:first-child) { display: none; }
+      html[data-collapsed~='now'] .folder[data-folder='now'] .more { display: inline; }
+      html[data-collapsed~='links'] .folder[data-folder='links'] > .tr:not(:first-child) { display: none; }
+      html[data-collapsed~='links'] .folder[data-folder='links'] .more { display: inline; }
+      html[data-collapsed~='appearance'] .folder[data-folder='appearance'] > .tr:not(:first-child) { display: none; }
+      html[data-collapsed~='appearance'] .folder[data-folder='appearance'] .more { display: inline; }
       .tree a { text-decoration: none; }
       .tree button { background: none; border: 0; padding: 0; font: inherit; text-align: left; text-decoration: none; }
       /* The selected item is marked by an arrow to its right, pointing back at the text. */

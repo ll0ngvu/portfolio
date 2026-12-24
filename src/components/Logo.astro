@@ -184,7 +184,11 @@
         const u = 0.19, i0 = Math.round(u * (N - 1));
         const e = at(sp, u, side * 1.02, halfWidth(u) * W);
         const a = Math.atan2(-sp[i0].ty, -sp[i0].tx) + side * 0.25; // long axis runs back along the head
-        c.beginPath(); c.ellipse(e.x, e.y, W * 0.55, W * 0.2, a, 0, Math.PI * 2); c.fill();
+        // A few slightly shrinking, translucent copies give the patch a very slight soft edge, like the saddle's.
+        for (let n = 0; n < 5; n++) {
+          c.fillStyle = rgba(paper, n === 4 ? 0.6 : 0.35);
+          c.beginPath(); c.ellipse(e.x, e.y, W * 0.55 * (1 - n * 0.07), W * 0.2 * (1 - n * 0.07), a, 0, Math.PI * 2); c.fill();
+        }
       }
       c.restore();
     };

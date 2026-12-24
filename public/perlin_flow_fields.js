@@ -1,3 +1,77 @@
+/* Minimal stand-in for the parts of p5.js (v1.11) that the flow field uses, so the
+   ~300 KB library is not downloaded. Noise is p5's own algorithm and seeding. */
+(function () {
+  if (window.p5) return;
+  var SIZE = 4095, TWO_PI = Math.PI * 2;
+  function p5(sketch, node) {
+    var p = this, perlin = null, octaves = 4, falloff = 0.5, canvas, ctx, density = 1;
+    var looping = true, running = false, raf = 0, removed = false;
+    p.TWO_PI = TWO_PI;
+    p.width = p.height = 0;
+    function sc(i) { return 0.5 * (1 - Math.cos(i * Math.PI)); }
+    p.noiseSeed = function (s) {
+      var m = 4294967296, v = s >>> 0;
+      perlin = new Array(SIZE + 1);
+      for (var i = 0; i < SIZE + 1; i++) { v = (1664525 * v + 1013904223) % m; perlin[i] = v / m; }
+    };
+    p.noiseDetail = function (o, f) { if (o > 0) octaves = o; if (f > 0) falloff = f; };
+    p.noise = function (x, y, z) {
+      y = y || 0; z = z || 0;
+      if (!perlin) { perlin = new Array(SIZE + 1); for (var k = 0; k < SIZE + 1; k++) perlin[k] = Math.random(); }
+      if (x < 0) x = -x; if (y < 0) y = -y; if (z < 0) z = -z;
+      var xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+      var xf = x - xi, yf = y - yi, zf = z - zi, r = 0, a = 0.5;
+      for (var o = 0; o < octaves; o++) {
+        var of = xi + (yi << 4) + (zi << 8), rx = sc(xf), ry = sc(yf);
+        var n1 = perlin[of & SIZE]; n1 += rx * (perlin[(of + 1) & SIZE] - n1);
+        var n2 = perlin[(of + 16) & SIZE]; n2 += rx * (perlin[(of + 17) & SIZE] - n2);
+        n1 += ry * (n2 - n1);
+        of += 256;
+        n2 = perlin[of & SIZE]; n2 += rx * (perlin[(of + 1) & SIZE] - n2);
+        var n3 = perlin[(of + 16) & SIZE]; n3 += rx * (perlin[(of + 17) & SIZE] - n3);
+        n2 += ry * (n3 - n2);
+        n1 += sc(zf) * (n2 - n1);
+        r += n1 * a; a *= falloff;
+        xi <<= 1; xf *= 2; yi <<= 1; yf *= 2; zi <<= 1; zf *= 2;
+        if (xf >= 1) { xi++; xf--; } if (yf >= 1) { yi++; yf--; } if (zf >= 1) { zi++; zf--; }
+      }
+      return r;
+    };
+    p.pixelDensity = function (d) { density = d; };
+    function size(w, h) {
+      p.width = w; p.height = h;
+      canvas.width = Math.round(w * density); canvas.height = Math.round(h * density);
+      canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+      ctx.setTransform(density, 0, 0, density, 0, 0);
+    }
+    p.createCanvas = function (w, h) {
+      canvas = document.createElement('canvas');
+      ctx = canvas.getContext('2d');
+      p.drawingContext = ctx;
+      size(w, h);
+      node.appendChild(canvas);
+      return { elt: canvas };
+    };
+    p.resizeCanvas = function (w, h) { size(w, h); };
+    p.clear = function () {
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.restore();
+    };
+    function tick() {
+      raf = 0;
+      if (!looping || removed) { running = false; return; }
+      if (p.draw) p.draw();
+      raf = requestAnimationFrame(tick);
+    }
+    p.loop = function () { looping = true; if (!running && !removed) { running = true; raf = requestAnimationFrame(tick); } };
+    p.noLoop = function () { looping = false; running = false; if (raf) cancelAnimationFrame(raf); raf = 0; };
+    p.remove = function () { removed = true; p.noLoop(); if (canvas && canvas.parentNode) canvas.parentNode.removeChild(canvas); };
+    sketch(p);
+    if (p.setup) p.setup();
+
+  }
+  window.p5 = p5;
+})();
 /* Perlin noise flow field that reacts to the cursor.
    Use: <div id="flow-sketch"></div> plus this script. It loads p5.js itself.
    Settings are in DEFAULTS below. */

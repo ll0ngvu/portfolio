@@ -12,11 +12,11 @@ const nav = [
   ['home', 'Home', `${base}/`],
   ['about', 'About', `${base}/about/`], ['notes', 'Notes', `${base}/notes/`], ['contact', 'Contact', `${base}/contact/`],
 ] as const;
-type Leaf = { label: string; href?: string; theme?: 'light' | 'dark'; active?: boolean };
+type Leaf = { label: string; href?: string; external?: boolean; theme?: 'light' | 'dark'; active?: boolean };
 const folders: { name: string; kids: Leaf[] }[] = [
   { name: 'site/', kids: nav.map(([key, label, href]) => ({ label, href, active: key === section })) },
   { name: 'now/', kids: [{ label: 'making: [project]' }, { label: 'listening: [album]' }, { label: 'learning: [thing]' }] },
-  { name: 'links/', kids: [{ label: 'GitHub ↗', href: '#' }, { label: 'YouTube ↗', href: '#' }, { label: '[you@email.com]', href: '#' }] },
+  { name: 'links/', kids: [{ label: 'GitHub ↗', href: 'https://github.com/ll0ngvu', external: true }, { label: 'YouTube ↗', href: 'https://www.youtube.com/@Wh1sk3yT4ng0.Fx7Q', external: true }, { label: '[you@email.com]', href: '#' }] },
   { name: 'appearance/', kids: [{ label: 'Light', theme: 'light' }, { label: 'Dark', theme: 'dark' }] },
 ];
 const pageTitle = title ? `${title} · ll0ngvu` : 'll0ngvu';
@@ -61,7 +61,7 @@ const pageTitle = title ? `${title} · ll0ngvu` : 'll0ngvu';
                   <div class="tr">
                     <span class="pre">{trunk + (ki === f.kids.length - 1 ? '└─ ' : '├─ ')}</span>
                     {k.href ? (
-                      <a href={k.href} class={k.active ? 'active' : ''} aria-current={k.active ? 'page' : undefined}>{k.label}</a>
+                      <a href={k.href} target={k.external ? '_blank' : undefined} rel={k.external ? 'noopener noreferrer' : undefined} class={k.active ? 'active' : ''} aria-current={k.active ? 'page' : undefined}>{k.label}</a>
                       <svg class="arr" width="20" height="12" viewBox="0 0 20 12" aria-hidden="true"><path d="M5 1.5 L1 6 L5 10.5 M1 6 H20" fill="none" stroke="currentColor" stroke-width="1.1" /></svg>
                     ) : k.theme ? (
                       <button type="button" data-theme-set={k.theme}>{k.label}</button>

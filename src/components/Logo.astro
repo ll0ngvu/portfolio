@@ -209,7 +209,7 @@
       const LIFE = 2.8, SPEED = S * 0.09, CRESTS = 4, GAP = S * 0.024;
       // One wavering crest: a ring whose radius is nudged by a few harmonics, so it reads as water, not a compass circle.
       const crest = (q: XY, rad: number, a: number, seed: number, age: number) => {
-        c.strokeStyle = rgba(ink, a);
+        c.globalAlpha = a;
         c.beginPath();
         for (let i = 0; i <= CREST_PTS; i++) {
           const th = TH[i];
@@ -243,8 +243,10 @@
         }
       };
       const LW = Math.max(0.5, S * 0.0042);
+      c.strokeStyle = rgba(ink);
       rings(0.32, 0.02, 0.9, 0); // bow wave from the snout
       rings(0.45, 1.0, 1.0, 0.1); // fluke strokes
+      c.globalAlpha = 1;
     };
 
     const draw = (t: number) => {

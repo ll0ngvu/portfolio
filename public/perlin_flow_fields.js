@@ -91,7 +91,7 @@ window.FLOW_OPTIONS = {
   "pull": 1,
   "strength": 1,
   "colors": ["#4fd1a5", "#6ec6ff", "#a78bfa", "#f9a8d4"],
-  "lightColors": ["#065f46", "#0f766e", "#1e3a8a", "#6d28d9", "#b45309"]
+  "lightColors": ["#a80f2b", "#8e0c24", "#c4122f", "#6d0a1d"]
 };
 // ===== END OF SETTINGS =====
 

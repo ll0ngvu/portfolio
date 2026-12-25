@@ -166,7 +166,7 @@
         };
         // Stack a few shrinking copies at low opacity: solid in the middle, soft at the edge.
         const base = c.fillStyle;
-        for (let n = 0; n < 8; n++) { c.fillStyle = rgba(paper, 0.22); draw(1.02 - n * 0.055); }
+        for (let n = 0; n < 8; n++) { c.fillStyle = rgba(paper, 0.3); draw(1.02 - n * 0.05); }
         c.fillStyle = base;
         // The gap: a thin dark strip down the middle, closing towards the point of the heart.
         c.fillStyle = rgba(ink);

@@ -1,6 +1,6 @@
 ---
 // Two orcas circling each other (top-down view), drawn live on a plain 2D canvas: no animation library.
-// Cost control: nothing runs until the page is idle, frames are capped at 30fps, drawing stops while the
+// Cost control: nothing runs until the page is idle, drawing stops while the
 // logo is off-screen or the tab is hidden, and `transition:persist` keeps one canvas alive across page swaps.
 ---
 <div class="logo" data-orca-logo transition:persist="orca-logo" role="img" aria-label="Two orcas swimming in a circle"></div>
@@ -15,7 +15,6 @@
 
   const host = document.querySelector<HTMLElement>('[data-orca-logo]')!;
   const N = 44; // spine points per orca
-  const FRAME_MS = 1000 / 45; // target ~45fps; on a 60Hz screen that is three frames out of every four
 
   const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
   const smooth = (v: number) => v * v * (3 - 2 * v);
@@ -264,14 +263,13 @@
     if (reduced) { draw(2.2); return; }
 
     // Run only while the logo is on screen and the tab is visible.
-    let raf = 0, due = 0, onScreen = true;
+    // Draws on every display frame, like the landing sketch. Motion comes from the frame's own timestamp, so
+    // the speed is the same at any refresh rate and it only looks smoother.
+    let raf = 0, onScreen = true;
     const frame = (now: number) => {
       raf = 0;
       if (!onScreen || document.hidden) return;
       raf = requestAnimationFrame(frame);
-      if (now < due - 2) return; // not due yet: skip this display frame
-      due = Math.max(due + FRAME_MS, now - FRAME_MS); // keep the long-run average on target, don't pile up
-
       draw(now / 1000);
     };
     const wake = () => { if (!raf && onScreen && !document.hidden) raf = requestAnimationFrame(frame); };

@@ -148,6 +148,7 @@
       const heart: XY[] = [];
       {
         const U0 = 0.41, U1 = 0.69, UC = (U0 + U1) / 2; // head-most lobe edge, tail-most point
+        const SIZE = 0.85; // overall patch size, shrinking about its centre
         const lop = k ? 1.1 : 0.92; // one lobe a little bigger than the other
         const draw = (sc: number) => {
           c.beginPath();
@@ -158,7 +159,7 @@
             const yn = (hy + 17) / 29; // 0 = point, 1 = top of the lobes
             let l = (hx / 16) * 0.8 * (hx > 0 ? lop : 2 - lop);
             let u = U1 - yn * (U1 - U0);
-            u = UC + (u - UC) * sc; l *= sc;
+            u = UC + (u - UC) * sc * SIZE; l *= sc * SIZE;
             const q = at(sp, u, l, halfWidth(u) * W);
             if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y);
           }
@@ -172,8 +173,8 @@
         c.fillStyle = rgba(ink);
         c.beginPath();
         const g: XY[] = [];
-        for (let i = 0; i <= 10; i++) { const u = U0 - 0.02 + ((U1 - U0 - 0.06) * i) / 10; const w = 0.2 * (1 - i / 10) + 0.03; g.push(at(sp, u, w, halfWidth(u) * W)); }
-        for (let i = 10; i >= 0; i--) { const u = U0 - 0.02 + ((U1 - U0 - 0.06) * i) / 10; const w = 0.2 * (1 - i / 10) + 0.03; g.push(at(sp, u, -w, halfWidth(u) * W)); }
+        for (let i = 0; i <= 10; i++) { const u = UC + (U0 - 0.02 + ((U1 - U0 - 0.06) * i) / 10 - UC) * SIZE; const w = (0.2 * (1 - i / 10) + 0.03) * SIZE; g.push(at(sp, u, w, halfWidth(u) * W)); }
+        for (let i = 10; i >= 0; i--) { const u = UC + (U0 - 0.02 + ((U1 - U0 - 0.06) * i) / 10 - UC) * SIZE; const w = (0.2 * (1 - i / 10) + 0.03) * SIZE; g.push(at(sp, u, -w, halfWidth(u) * W)); }
         g.forEach((q, i) => (i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y)));
         c.closePath(); c.fill();
         c.fillStyle = rgba(paper);

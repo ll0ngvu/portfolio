@@ -6,7 +6,7 @@ import IndexTable from '../components/IndexTable.astro';
   <div class="home">
     <div class="pad sketchwrap">
       <div id="flow-sketch" class="sketch"></div>
-      <div class="meta cap"><span>SKETCH</span><span>Perlin flow field · 2026</span></div>
+      <div class="meta cap"><span>Perlin Noise Flow Field</span><span>[p5.js] · 2026</span></div>
     </div>
     <div class="pad intro">
       <div class="greet">Greetings</div>
@@ -20,7 +20,7 @@ import IndexTable from '../components/IndexTable.astro';
         <p>Thanks for stopping by.</p>
       </div>
     </div>
-    <div class="pad list"><IndexTable limit={7} /></div>
+    <div class="pad list"><IndexTable limit={6} /></div>
   </div>
 </Base>
 <script is:inline define:vars={{ src: `${import.meta.env.BASE_URL.replace(/\/$/, '')}/perlin_flow_fields.js` }}>
@@ -39,10 +39,10 @@ import IndexTable from '../components/IndexTable.astro';
   })();
 </script>
 <style>
-  .home { display: flex; flex-direction: column; gap: 24px; padding: 44px 0 28px; height: 100%; }
+  .home { display: flex; flex-direction: column; gap: 24px; padding: 64px 0 28px; height: 100%; }
   .pad { padding: 0 28px; width: 100%; max-width: 760px; margin: 0 auto; flex: none; }
-  .pad.list { flex: 1; min-height: 200px; display: flex; flex-direction: column; }
-  /* The "Greetings" line sits one third of the way down the window; 94.2px = top padding 44 + gap 24 + caption 26.2; the sketch is 28px shorter than that, its top edge lowered by 28px */
+  .pad.list { flex: 1; min-height: 150px; display: flex; flex-direction: column; }
+  /* The "Greetings" line sits one third of the way down the window; 94.2px = top padding 44 + gap 24 + caption 26.2; the sketch is 28px shorter than that, its top edge lowered by 28px; the whole column then sits a further 20px lower (64px top padding) */
   .pad.sketchwrap { padding-top: 28px; } /* top edge 28px lower; bottom edge unchanged */
   .sketch { width: 100%; height: clamp(72px, calc(33.333vh - 122.2px), 392px); }
   .cap { display: flex; justify-content: space-between; padding-top: 8px; }

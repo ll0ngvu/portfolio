@@ -1,12 +1,12 @@
 ---
 // Two orcas circling each other (top-down view), drawn live on a plain 2D canvas: no animation library.
-// Cost control: nothing runs until the page is idle, frames are capped at 30fps, drawing stops while the
+// Cost control: nothing runs until the page is idle, drawing stops while the
 // logo is off-screen or the tab is hidden, and `transition:persist` keeps one canvas alive across page swaps.
 ---
 <div class="logo" data-orca-logo transition:persist="orca-logo" role="img" aria-label="Two orcas swimming in a circle"></div>
 <style>
-  /* Fixed 199px square, centred in the panel. */
-  .logo { width: 199px; height: 199px; margin: -14px auto -30px; contain: layout paint size; }
+  /* Fixed 150px square, centred in the panel (the link around it stays 199px wide). */
+  .logo { width: 150px; height: 150px; margin: -4px auto -16px; contain: layout paint size; }
   .logo :global(canvas) { display: block; width: 100%; height: 100%; }
 </style>
 <script>
@@ -15,7 +15,6 @@
 
   const host = document.querySelector<HTMLElement>('[data-orca-logo]')!;
   const N = 44; // spine points per orca
-  const FRAME_MS = 1000 / 45; // target ~45fps; on a 60Hz screen that is three frames out of every four
 
   const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
   const smooth = (v: number) => v * v * (3 - 2 * v);
@@ -33,7 +32,7 @@
     host.dataset.ready = '1';
 
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let S = Math.round(host.clientWidth) || 199;
+    let S = Math.round(host.clientWidth) || 150;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = Math.round(S * dpr);
@@ -209,7 +208,7 @@
       const LIFE = 2.8, SPEED = S * 0.09, CRESTS = 4, GAP = S * 0.024;
       // One wavering crest: a ring whose radius is nudged by a few harmonics, so it reads as water, not a compass circle.
       const crest = (q: XY, rad: number, a: number, seed: number, age: number) => {
-        c.strokeStyle = rgba(ink, a);
+        c.globalAlpha = a;
         c.beginPath();
         for (let i = 0; i <= CREST_PTS; i++) {
           const th = TH[i];
@@ -243,8 +242,10 @@
         }
       };
       const LW = Math.max(0.5, S * 0.0042);
+      c.strokeStyle = rgba(ink);
       rings(0.32, 0.02, 0.9, 0); // bow wave from the snout
       rings(0.45, 1.0, 1.0, 0.1); // fluke strokes
+      c.globalAlpha = 1;
     };
 
     const draw = (t: number) => {
@@ -262,14 +263,13 @@
     if (reduced) { draw(2.2); return; }
 
     // Run only while the logo is on screen and the tab is visible.
-    let raf = 0, due = 0, onScreen = true;
+    // Draws on every display frame, like the landing sketch. Motion comes from the frame's own timestamp, so
+    // the speed is the same at any refresh rate and it only looks smoother.
+    let raf = 0, onScreen = true;
     const frame = (now: number) => {
       raf = 0;
       if (!onScreen || document.hidden) return;
       raf = requestAnimationFrame(frame);
-      if (now < due - 2) return; // not due yet: skip this display frame
-      due = Math.max(due + FRAME_MS, now - FRAME_MS); // keep the long-run average on target, don't pile up
-
       draw(now / 1000);
     };
     const wake = () => { if (!raf && onScreen && !document.hidden) raf = requestAnimationFrame(frame); };

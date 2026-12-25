@@ -90,7 +90,8 @@ window.FLOW_OPTIONS = {
   "radius": 200,
   "pull": 1,
   "strength": 1,
-  "colors": ["#4fd1a5", "#6ec6ff", "#a78bfa", "#f9a8d4"]
+  "colors": ["#4fd1a5", "#6ec6ff", "#a78bfa", "#f9a8d4"],
+  "lightColors": ["#065f46", "#0f766e", "#1e3a8a", "#6d28d9", "#b45309"]
 };
 // ===== END OF SETTINGS =====
 
@@ -235,7 +236,7 @@ window.FLOW_OPTIONS = {
         fade();
         hollow();
 
-        var colors = o.colors; // same in light and dark mode
+        var colors = (dark ? o.colors : o.lightColors) || o.colors;
         var R = o.radius * 0.25, reach = o.radius * o.radius * 1.6, s = o.strength;
         var on = m.on && s > 0;
 

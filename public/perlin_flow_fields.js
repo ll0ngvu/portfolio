@@ -185,15 +185,18 @@ window.FLOW_OPTIONS = {
       // Fading the whole picture in steps makes it pulse. Instead, every frame
       // fades a different scattering of pixels, so overall brightness stays level.
       var masks = {};
-      function mask(every, phase, alpha) {
-        var key = every + ':' + phase + ':' + alpha;
+      // Each pixel also takes its occasional stronger fade (which clears faint
+      // leftovers) at its own time, so those never arrive all together.
+      function mask(every, phase) {
+        var key = every + ':' + phase;
         if (masks[key]) return masks[key];
         var size = 128, c = document.createElement('canvas');
         c.width = c.height = size;
         var g = c.getContext('2d'), img = g.createImageData(size, size), seed = 12345;
         for (var i = 0; i < size * size; i++) {
           seed = (seed * 16807) % 2147483647; // same scatter for every phase
-          if (seed % every === phase) img.data[i * 4 + 3] = alpha;
+          var slot = seed % (every * 6);
+          if (slot % every === phase % every) img.data[i * 4 + 3] = slot === phase ? 56 : 18;
         }
         g.putImageData(img, 0, 0);
         return (masks[key] = ctx.createPattern(c, 'repeat'));
@@ -202,14 +205,12 @@ window.FLOW_OPTIONS = {
       function fade() {
         if (o.trail >= 2000) return;
         var every = Math.max(1, Math.round(o.trail / 40));
-        var round = Math.floor(frame / every);
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0); // one mask pixel per screen pixel
         ctx.globalCompositeOperation = 'destination-out';
         ctx.globalAlpha = 1;
         if (o.trail < 40) ctx.fillStyle = 'rgba(0,0,0,' + Math.min(0.5, 3 / o.trail) + ')';
-        // every sixth turn is stronger, which clears faint leftovers
-        else ctx.fillStyle = mask(every, frame % every, round % 6 ? 18 : 56);
+        else ctx.fillStyle = mask(every, frame % (every * 6));
         ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
         ctx.restore();
       }

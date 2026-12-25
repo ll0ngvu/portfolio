@@ -10,13 +10,13 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const three = section !== 'home';
 const nav = [
   ['home', 'Home', `${base}/`],
-  ['about', 'About', `${base}/about/`], ['notes', 'Notes', `${base}/notes/`], ['contact', 'Contact', `${base}/contact/`],
+  ['about', 'Bio', `${base}/about/`], ['notes', 'Notes', `${base}/notes/`], ['contact', 'Contact', `${base}/contact/`],
 ] as const;
 type Leaf = { label: string; href?: string; external?: boolean; theme?: 'light' | 'dark'; active?: boolean };
 const folders: { name: string; kids: Leaf[] }[] = [
   { name: 'site/', kids: nav.map(([key, label, href]) => ({ label, href, active: key === section })) },
   { name: 'now/', kids: [{ label: 'making: [project]' }, { label: 'listening: [album]' }, { label: 'learning: [thing]' }] },
-  { name: 'links/', kids: [{ label: 'GitHub ↗', href: 'https://github.com/ll0ngvu', external: true }, { label: 'YouTube ↗', href: 'https://www.youtube.com/@Wh1sk3yT4ng0.Fx7Q', external: true }, { label: '[you@email.com]', href: '#' }] },
+  { name: 'links/', kids: [{ label: 'GitHub ↗', href: 'https://github.com/ll0ngvu', external: true }, { label: 'YouTube ↗', href: 'https://www.youtube.com/@Wh1sk3yT4ng0.Fx7Q', external: true }, { label: 'CV', href: '#' }] },
   { name: 'appearance/', kids: [{ label: 'Light', theme: 'light' }, { label: 'Dark', theme: 'dark' }] },
 ];
 const pageTitle = title ? `${title} · ll0ngvu` : 'll0ngvu';

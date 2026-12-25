@@ -1,18 +1,25 @@
 ---
 import '../styles/global.css';
+import { ClientRouter } from 'astro:transitions';
 import Logo from '../components/Logo.astro';
 import IndexTable from '../components/IndexTable.astro';
-import { projects } from '../data/projects';
 
 interface Props { title?: string; section: 'home' | 'work' | 'about' | 'notes' | 'contact'; current?: string }
 const { title, section, current } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const three = section !== 'home';
 const nav = [
-  ['home', 'Home', `${base}/`], ['work', 'Work', `${base}/work/${projects[0].id.toLowerCase()}/`],
+  ['home', 'Home', `${base}/`],
   ['about', 'About', `${base}/about/`], ['notes', 'Notes', `${base}/notes/`], ['contact', 'Contact', `${base}/contact/`],
 ] as const;
-const pageTitle = title ? `${title} · Long Vu` : 'Long Vu';
+type Leaf = { label: string; href?: string; external?: boolean; theme?: 'light' | 'dark'; active?: boolean };
+const folders: { name: string; kids: Leaf[] }[] = [
+  { name: 'site/', kids: nav.map(([key, label, href]) => ({ label, href, active: key === section })) },
+  { name: 'now/', kids: [{ label: 'making: [project]' }, { label: 'listening: [album]' }, { label: 'learning: [thing]' }] },
+  { name: 'links/', kids: [{ label: 'GitHub ↗', href: 'https://github.com/ll0ngvu', external: true }, { label: 'YouTube ↗', href: 'https://www.youtube.com/@Wh1sk3yT4ng0.Fx7Q', external: true }, { label: '[you@email.com]', href: '#' }] },
+  { name: 'appearance/', kids: [{ label: 'Light', theme: 'light' }, { label: 'Dark', theme: 'dark' }] },
+];
+const pageTitle = title ? `${title} · ll0ngvu` : 'll0ngvu';
 ---
 <!doctype html>
 <html lang="en">
@@ -20,48 +27,61 @@ const pageTitle = title ? `${title} · Long Vu` : 'Long Vu';
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{pageTitle}</title>
+    <link rel="icon" type="image/svg+xml" href={`${base}/favicon.svg`} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inconsolata:wght@400;500;600&display=swap" />
+    <ClientRouter fallback="none" />
     <script is:inline>
+      // Applies the saved theme on first load and again on the new document after each client-side page swap.
       (function () {
-        var t = localStorage.getItem('theme');
-        if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        document.documentElement.dataset.theme = t;
+        function apply(doc) {
+          var t = localStorage.getItem('theme');
+          if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          doc.documentElement.dataset.theme = t;
+          // Folders the visitor has collapsed in the tree stay collapsed from page to page.
+          var c = '';
+          try { c = (JSON.parse(localStorage.getItem('tree-collapsed') || '[]') || []).join(' '); } catch (e) {}
+          doc.documentElement.dataset.collapsed = c;
+        }
+        apply(document);
+        document.addEventListener('astro:before-swap', function (e) { apply(e.newDocument); });
       })();
     </script>
   </head>
-  <body>
+  <body transition:animate="none">
     <div class={`shell ${three ? 'three' : ''}`}>
       <aside class="panel side">
-        <a href={`${base}/`} aria-label="Home"><Logo /></a>
-        <div class="menu">
-          <div class="group">
-            <div class="meta">~/site</div>
-            {nav.map(([key, label, href], i) => (
-              <div class="line">
-                <span class="meta pre">{i === nav.length - 1 ? '└─ ' : '├─ '}</span>
-                <a href={href} class={key === section ? 'active' : ''} aria-current={key === section ? 'page' : undefined}>{label}</a>
-              </div>
-            ))}
-          </div>
-          <div class="group pre">
-            <div class="meta">~/now</div>
-            <div><span class="meta">├─ </span>making: [project]</div>
-            <div><span class="meta">├─ </span>listening: [album]</div>
-            <div><span class="meta">└─ </span>learning: [thing]</div>
-          </div>
-          <div class="group pre">
-            <div class="meta">~/links</div>
-            <div><span class="meta">├─ </span><a href="#">GitHub ↗</a></div>
-            <div><span class="meta">└─ </span><a href="#">[you@email.com]</a></div>
-          </div>
-          <div class="group pre">
-            <div class="meta">~/appearance</div>
-            <div class="line"><span class="meta">├─ </span><button type="button" data-theme-set="light">Light</button></div>
-            <div class="line"><span class="meta">└─ </span><button type="button" data-theme-set="dark">Dark</button></div>
-          </div>
-        </div>
+        <a href={`${base}/`} aria-label="Home" class="logo-link"><Logo /></a>
+        <nav class="tree" aria-label="Site">
+          <div class="tr"><span class="meta">~/</span></div>
+          {folders.map((f, fi) => {
+            const lastF = fi === folders.length - 1;
+            const trunk = lastF ? '   ' : '│  ';
+            return (
+              <>
+                <div class="folder" data-folder={f.name.replace('/', '')}>
+                <div class="tr"><span class="pre">{lastF ? '└─ ' : '├─ '}</span><button type="button" class="dir" aria-expanded="true" data-toggle-folder={f.name.replace('/', '')}>{f.name}</button><span class="more" aria-hidden="true"> …</span></div>
+                {f.kids.map((k, ki) => (
+                  <div class="tr">
+                    <span class="pre">{trunk + (ki === f.kids.length - 1 ? '└─ ' : '├─ ')}</span>
+                    {k.href ? (
+                      <a href={k.href} target={k.external ? '_blank' : undefined} rel={k.external ? 'noopener noreferrer' : undefined} class={k.active ? 'active' : ''} aria-current={k.active ? 'page' : undefined}>{k.label}</a>
+                      <svg class="arr" width="20" height="12" viewBox="0 0 20 12" aria-hidden="true"><path d="M5 1.5 L1 6 L5 10.5 M1 6 H20" fill="none" stroke="currentColor" stroke-width="1.1" /></svg>
+                    ) : k.theme ? (
+                      <button type="button" data-theme-set={k.theme}>{k.label}</button>
+                      <svg class="arr" width="20" height="12" viewBox="0 0 20 12" aria-hidden="true"><path d="M5 1.5 L1 6 L5 10.5 M1 6 H20" fill="none" stroke="currentColor" stroke-width="1.1" /></svg>
+                    ) : (
+                      <span>{k.label}</span>
+                    )}
+                  </div>
+                ))}
+                </div>
+                {!lastF && <div class="tr gap" aria-hidden="true"><span class="pre">│</span></div>}
+              </>
+            );
+          })}
+        </nav>
       </aside>
 
       <main class="panel">
@@ -76,35 +96,57 @@ const pageTitle = title ? `${title} · Long Vu` : 'Long Vu';
     </div>
 
     <script>
-      // Light / dark toggle
-      const root = document.documentElement;
-      const paint = () => {
+      // Runs on first load and after every client-side page swap.
+      document.addEventListener('astro:page-load', () => {
+        // Light / dark toggle
+        const root = document.documentElement;
+        const paint = () => {
+          document.querySelectorAll<HTMLButtonElement>('[data-theme-set]').forEach((b) => {
+            b.setAttribute('aria-pressed', String(b.dataset.themeSet === root.dataset.theme));
+          });
+        };
         document.querySelectorAll<HTMLButtonElement>('[data-theme-set]').forEach((b) => {
-          b.setAttribute('aria-pressed', String(b.dataset.themeSet === root.dataset.theme));
-        });
-      };
-      document.querySelectorAll<HTMLButtonElement>('[data-theme-set]').forEach((b) => {
-        b.addEventListener('click', () => {
-          root.dataset.theme = b.dataset.themeSet;
-          localStorage.setItem('theme', b.dataset.themeSet!);
-          paint();
-        });
-      });
-      paint();
-
-      // Index filters (All | Visual | Sound | Data)
-      document.querySelectorAll<HTMLElement>('[data-index]').forEach((idx) => {
-        const buttons = idx.querySelectorAll<HTMLButtonElement>('[data-filter]');
-        buttons.forEach((b) => {
           b.addEventListener('click', () => {
-            const f = b.dataset.filter;
-            buttons.forEach((o) => {
-              const on = o === b;
-              o.setAttribute('aria-pressed', String(on));
-              o.innerHTML = on ? `<b>${o.textContent}</b>` : o.textContent!;
-            });
-            idx.querySelectorAll<HTMLElement>('.item').forEach((r) => {
-              r.hidden = f !== 'all' && r.dataset.kind !== f;
+            root.dataset.theme = b.dataset.themeSet;
+            localStorage.setItem('theme', b.dataset.themeSet!);
+            paint();
+          });
+        });
+        paint();
+
+        // Collapsible tree folders (state is kept in localStorage and mirrored on <html data-collapsed>)
+        const paintFolders = () => {
+          const closed = (root.dataset.collapsed || '').split(' ');
+          document.querySelectorAll<HTMLButtonElement>('[data-toggle-folder]').forEach((b) => {
+            b.setAttribute('aria-expanded', String(!closed.includes(b.dataset.toggleFolder!)));
+          });
+        };
+        document.querySelectorAll<HTMLButtonElement>('[data-toggle-folder]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const name = b.dataset.toggleFolder!;
+            const closed = (root.dataset.collapsed || '').split(' ').filter(Boolean);
+            const next = closed.includes(name) ? closed.filter((n) => n !== name) : [...closed, name];
+            root.dataset.collapsed = next.join(' ');
+            try { localStorage.setItem('tree-collapsed', JSON.stringify(next)); } catch (e) {}
+            paintFolders();
+          });
+        });
+        paintFolders();
+
+        // Index filters (All | Visual | Sound | Data)
+        document.querySelectorAll<HTMLElement>('[data-index]').forEach((idx) => {
+          const buttons = idx.querySelectorAll<HTMLButtonElement>('[data-filter]');
+          buttons.forEach((b) => {
+            b.addEventListener('click', () => {
+              const f = b.dataset.filter;
+              buttons.forEach((o) => {
+                const on = o === b;
+                o.setAttribute('aria-pressed', String(on));
+                o.innerHTML = on ? `<b>${o.textContent}</b>` : o.textContent!;
+              });
+              idx.querySelectorAll<HTMLElement>('.item').forEach((r) => {
+                r.hidden = f !== 'all' && r.dataset.kind !== f;
+              });
             });
           });
         });
@@ -112,13 +154,25 @@ const pageTitle = title ? `${title} · Long Vu` : 'Long Vu';
     </script>
 
     <style is:global>
-      .menu { display: flex; flex-direction: column; gap: 18px; font-size: 15px; line-height: 1.5; }
-      .menu .group { display: flex; flex-direction: column; }
-      .menu .pre { white-space: pre; }
-      .menu .line { display: flex; align-items: center; white-space: pre; }
-      .menu .line a, .menu .line button { min-height: 28px; display: inline-flex; align-items: center; }
-      .menu button { background: none; border: 0; padding: 0; font-size: 15px; text-decoration: underline; }
-      .menu button[aria-pressed='true'], .menu a.active { font-weight: 600; text-decoration: none; }
+      .tree { display: flex; flex-direction: column; margin-top: 12px; font-size: 14px; }
+      .tree .tr { display: flex; align-items: center; white-space: pre; min-height: 26px; }
+      .tree .tr.gap { min-height: 16px; }
+      .tree .pre { color: var(--mute); }
+      .tree button.dir { color: var(--mute); font-weight: 500; }
+      .tree .more { color: var(--mute); display: none; }
+      html[data-collapsed~='site'] .folder[data-folder='site'] > .tr:not(:first-child) { display: none; }
+      html[data-collapsed~='site'] .folder[data-folder='site'] .more { display: inline; }
+      html[data-collapsed~='now'] .folder[data-folder='now'] > .tr:not(:first-child) { display: none; }
+      html[data-collapsed~='now'] .folder[data-folder='now'] .more { display: inline; }
+      html[data-collapsed~='links'] .folder[data-folder='links'] > .tr:not(:first-child) { display: none; }
+      html[data-collapsed~='links'] .folder[data-folder='links'] .more { display: inline; }
+      html[data-collapsed~='appearance'] .folder[data-folder='appearance'] > .tr:not(:first-child) { display: none; }
+      html[data-collapsed~='appearance'] .folder[data-folder='appearance'] .more { display: inline; }
+      .tree a { text-decoration: none; }
+      .tree button { background: none; border: 0; padding: 0; font: inherit; text-align: left; text-decoration: none; }
+      /* The selected item is marked by an arrow to its right, pointing back at the text. */
+      .tree .arr { display: none; margin-left: 6px; flex: none; }
+      .tree a.active + .arr, .tree button[aria-pressed='true'] + .arr { display: block; }
     </style>
   </body>
 </html>

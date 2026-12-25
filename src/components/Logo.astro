@@ -1,35 +1,287 @@
 ---
-// Static pixel-grid logo, generated at build time (placeholder for a future p5.js version).
-const hh = (c: number, r: number) => { const x = Math.sin(c * 12.9898 + r * 78.233) * 43758.5453; return x - Math.floor(x); };
-const wy = (w: number, c: number) => 3 + w * 5 + Math.round(2 * Math.sin(c * (0.3 + 0.07 * (w % 3)) + w * 1.7));
-const blocks: [number, number][] = [];
-for (let w = 0; w < 8; w++) for (let k = 0; k < 2; k++) {
-  const c = Math.floor(hh(w, k + 3) * 37);
-  blocks.push([c, wy(w, c) - 3 + Math.floor(hh(k, w) * 3) * 2]);
-}
-const shift: Record<number, number> = {};
-for (let r = 0; r < 40; r++) if (hh(r, 99) > 0.8) {
-  const o = (hh(r, 7) > 0.5 ? 1 : -1) * (2 + Math.floor(hh(r, 5) * 5));
-  shift[r] = o; if (r < 39) shift[r + 1] = o;
-}
-const bg = ['#1b2a5a', '#3a1d4f', '#0f3d3a', '#4a1626', '#1f3d1f', '#4a3216'];
-const wv = ['#b02a54', '#c0601f', '#3450c0', '#148c8c', '#7a3aa0', '#b8902a', '#2a8a3e', '#a82a68'];
-const pxAt = (c: number, r: number) => {
-  for (const [bx, by] of blocks) if (c >= bx && c < bx + 2 && r >= by && r < by + 2) return '#f2ead8';
-  for (let w = 0; w < 8; w++) { const y = wy(w, c); if ((r === y || r === y + 1) && hh(c, r) > 0.3) return wv[w]; }
-  let i = Math.floor((Math.sin(c * 0.21 + r * 0.13) + Math.sin(r * 0.27 - c * 0.09) + 2) / 4 * 6);
-  i = Math.max(0, Math.min(5, i));
-  return bg[(i + (hh(c, r + 50) > 0.82 ? 1 : 0)) % 6];
-};
-const cells: { x: number; y: number; fill: string }[] = [];
-for (let r = 0; r < 40; r++) for (let c = 0; c < 40; c++) {
-  const o = shift[r] || 0;
-  cells.push({ x: c * 4, y: r * 4, fill: pxAt(((c + o) % 40 + 40) % 40, r) });
-}
+// Two orcas circling each other (top-down view), drawn live on a plain 2D canvas: no animation library.
+// Cost control: nothing runs until the page is idle, drawing stops while the
+// logo is off-screen or the tab is hidden, and `transition:persist` keeps one canvas alive across page swaps.
 ---
-<svg viewBox="0 0 159.2 159.2" width="100%" role="img" aria-label="Pixel grid logo" class="logo">
-  {cells.map((c) => <rect x={c.x} y={c.y} width="3.2" height="3.2" fill={c.fill} />)}
-</svg>
+<div class="logo" data-orca-logo transition:persist="orca-logo" role="img" aria-label="Two orcas swimming in a circle"></div>
 <style>
-  .logo { display: block; background: #000; }
+  /* Fixed 150px square, centred in the panel (the link around it stays 199px wide). */
+  .logo { width: 150px; height: 150px; margin: -4px auto -16px; contain: layout paint size; }
+  .logo :global(canvas) { display: block; width: 100%; height: 100%; }
 </style>
+<script>
+  type Pt = { x: number; y: number; nx: number; ny: number; tx: number; ty: number };
+  type XY = { x: number; y: number };
+
+  const host = document.querySelector<HTMLElement>('[data-orca-logo]')!;
+  const N = 44; // spine points per orca
+
+  const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+  const smooth = (v: number) => v * v * (3 - 2 * v);
+
+  // Half-width of the body along its length, u: 0 = snout, 1 = tail stock.
+  const halfWidth = (u: number) => {
+    // Rounded, blunt head (elliptical), widest just behind the flippers, then a long taper to the tail stock.
+    if (u < 0.32) { const k = (0.32 - u) / 0.32; return Math.sqrt(Math.max(0, 1 - k * k)); }
+    const k = clamp01((u - 0.32) / 0.6);
+    return Math.pow(1 - smooth(Math.pow(k, 0.85)), 0.85) * 0.84 + 0.16;
+  };
+
+  function start() {
+    if (host.dataset.ready) return; // persisted across page swaps: set up once
+    host.dataset.ready = '1';
+
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let S = Math.round(host.clientWidth) || 150;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = Math.round(S * dpr);
+    host.appendChild(canvas);
+    const c = canvas.getContext('2d')!;
+
+    // Orcas take the page's ink colour; the eye patches take its paper colour.
+    let ink = [14, 14, 14], paper = [255, 255, 255];
+    const rgba = (col: number[], a = 1) => `rgba(${col[0]},${col[1]},${col[2]},${a})`;
+    const readTheme = () => {
+      const dark = document.documentElement.dataset.theme === 'dark';
+      ink = dark ? [242, 242, 238] : [14, 14, 14];
+      paper = dark ? [14, 14, 14] : [255, 255, 255];
+    };
+
+    // Spine of orca k: it follows a perfect circle, plus a tail-weighted swimming wave.
+    const spine = (k: number, t: number, L: number, R: number, amp: number): Pt[] => {
+      const head = t * 0.62 + k * Math.PI; // swimming anticlockwise
+      const phase = k * 1.3;
+      const pts: Pt[] = [];
+      for (let i = 0; i < N; i++) {
+        const u = i / (N - 1);
+        const a = head - (u * L) / R;
+        const env = 0.12 + 0.88 * u * u;
+        const r = R + amp * env * Math.sin(u * 5.2 - (t + phase) * 5.0);
+        pts.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, nx: 0, ny: 0, tx: 0, ty: 0 });
+      }
+      for (let i = 0; i < N; i++) {
+        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(N - 1, i + 1)];
+        let tx = a.x - b.x, ty = a.y - b.y;
+        const m = Math.hypot(tx, ty) || 1; tx /= m; ty /= m;
+        pts[i].tx = tx; pts[i].ty = ty; pts[i].nx = -ty; pts[i].ny = tx;
+      }
+      return pts;
+    };
+
+    const at = (sp: Pt[], u: number, lat: number, w: number) => {
+      const f = clamp01(u) * (N - 1), i = Math.min(N - 2, Math.floor(f)), k = f - i;
+      const a = sp[i], b = sp[i + 1];
+      const x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k;
+      let nx = a.nx + (b.nx - a.nx) * k, ny = a.ny + (b.ny - a.ny) * k;
+      const m = Math.hypot(nx, ny) || 1; nx /= m; ny /= m;
+      return { x: x + nx * lat * w, y: y + ny * lat * w, nx, ny };
+    };
+
+    const outline = (sp: Pt[], W: number, side: number): XY[] => {
+      const out: XY[] = [];
+      for (let i = 0; i <= 48; i++) {
+        const u = Math.pow(i / 48, 1.7); // dense near the snout so the head stays round
+        out.push(at(sp, u, side, halfWidth(u) * W));
+      }
+      return out;
+    };
+
+    const drawOrca = (k: number, t: number, L: number, R: number, W: number, amp: number) => {
+      const sp = spine(k, t, L, R, amp);
+      const phase = k * 1.3;
+      c.fillStyle = rgba(ink);
+
+      // Pectoral flippers: asymmetric paddles. A long, convex leading edge and a shorter, flatter
+      // trailing edge meet at a sharp tip. They flap gently.
+      for (const side of [-1, 1]) {
+        const u = 0.33, i0 = Math.round(u * (N - 1));
+        const base = at(sp, u, side * 0.8, W * halfWidth(u));
+        const a = Math.atan2(base.ny * side * 0.85 - sp[i0].ty * 0.5, base.nx * side * 0.85 - sp[i0].tx * 0.5) + side * 0.14 * Math.sin(t * 5 + side + phase);
+        const lead = (-Math.sin(a) * sp[i0].tx + Math.cos(a) * sp[i0].ty) > 0 ? 1 : -1; // side facing the head
+        const len = W * 1.75, wd = W * 0.6 * lead;
+        c.save(); c.translate(base.x, base.y); c.rotate(a); c.scale(len, 1);
+        c.beginPath();
+        c.moveTo(0, 0.3 * wd);
+        c.bezierCurveTo(0.25, 1.05 * wd, 0.8, 0.95 * wd, 1.0, -0.12 * wd);
+        c.bezierCurveTo(0.8, -0.35 * wd, 0.45, -0.5 * wd, 0.1, -0.35 * wd);
+        c.closePath(); c.fill();
+        c.restore();
+      }
+
+      // Tail flukes: broad, swept-back lobes with pointed tips and a notch in the middle.
+      const tail = at(sp, 1, 0, 1), pre = at(sp, 0.93, 0, 1);
+      const dx = tail.x - pre.x, dy = tail.y - pre.y, dm = Math.hypot(dx, dy) || 1;
+      const bx = dx / dm, by = dy / dm; // backward direction
+      const lx = -by, ly = bx;
+      const FK = 1.2; // fluke scale relative to body width
+      const P = (back: number, lat: number) => ({ x: tail.x + (bx * back + lx * lat) * W * FK, y: tail.y + (by * back + ly * lat) * W * FK });
+      const fl = (b1: number, l1: number, b2: number, l2: number, b3: number, l3: number) => {
+        const q1 = P(b1, l1), q2 = P(b2, l2), q3 = P(b3, l3);
+        c.bezierCurveTo(q1.x, q1.y, q2.x, q2.y, q3.x, q3.y);
+      };
+      c.beginPath();
+      const s0 = P(-0.25, 0.12); c.moveTo(s0.x, s0.y);
+      fl(0.05, 0.5, 0.2, 0.95, 0.8, 1.3);    // leading edge out to the right tip
+      fl(0.8, 0.95, 0.85, 0.5, 0.6, 0.04);   // trailing edge back to the notch
+      fl(0.85, -0.5, 0.8, -0.95, 0.8, -1.3); // ...and out to the left tip
+      fl(0.2, -0.95, 0.05, -0.5, -0.25, -0.12);
+      c.closePath(); c.fill();
+
+      // Body silhouette.
+      const left = outline(sp, W, 1);
+      const right = outline(sp, W, -1).reverse();
+      const body = [...left, ...right];
+      c.beginPath();
+      body.forEach((q, i) => (i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y)));
+      c.closePath(); c.fill();
+
+      // Eye patches sit on the sides of the head, so from above only a sliver shows at each edge.
+      // Clip to the body so the white can never spill outside the silhouette.
+      c.save();
+      c.clip();
+      c.fillStyle = rgba(paper);
+
+      // Saddle patch: the pale marking on the back behind the dorsal fin. It is an elongated heart, lobes towards
+      // the head and the point towards the tail, with a dark gap down the middle, and its edges fade out
+      // rather than ending in a hard line. Each orca's is slightly lopsided, as real ones are.
+      const heart: XY[] = [];
+      {
+        const U0 = 0.41, U1 = 0.69, UC = (U0 + U1) / 2; // head-most lobe edge, tail-most point
+        const SIZE = 0.85; // overall patch size, shrinking about its centre
+        const lop = k ? 1.1 : 0.92; // one lobe a little bigger than the other
+        const draw = (sc: number) => {
+          c.beginPath();
+          for (let i = 0; i < 48; i++) {
+            const th = (i / 48) * Math.PI * 2;
+            const hx = 16 * Math.pow(Math.sin(th), 3);
+            const hy = 13 * Math.cos(th) - 5 * Math.cos(2 * th) - 2 * Math.cos(3 * th) - Math.cos(4 * th);
+            const yn = (hy + 17) / 29; // 0 = point, 1 = top of the lobes
+            let l = (hx / 16) * 0.8 * (hx > 0 ? lop : 2 - lop);
+            let u = U1 - yn * (U1 - U0);
+            u = UC + (u - UC) * sc * SIZE; l *= sc * SIZE;
+            const q = at(sp, u, l, halfWidth(u) * W);
+            if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y);
+          }
+          c.closePath(); c.fill();
+        };
+        // Stack a few shrinking copies at low opacity: solid in the middle, soft at the edge.
+        const base = c.fillStyle;
+        for (let n = 0; n < 8; n++) { c.fillStyle = rgba(paper, 0.3); draw(1.02 - n * 0.05); }
+        c.fillStyle = base;
+        // The gap: a thin dark strip down the middle, closing towards the point of the heart.
+        c.fillStyle = rgba(ink);
+        c.beginPath();
+        const g: XY[] = [];
+        for (let i = 0; i <= 10; i++) { const u = UC + (U0 - 0.02 + ((U1 - U0 - 0.06) * i) / 10 - UC) * SIZE; const w = (0.2 * (1 - i / 10) + 0.03) * SIZE; g.push(at(sp, u, w, halfWidth(u) * W)); }
+        for (let i = 10; i >= 0; i--) { const u = UC + (U0 - 0.02 + ((U1 - U0 - 0.06) * i) / 10 - UC) * SIZE; const w = (0.2 * (1 - i / 10) + 0.03) * SIZE; g.push(at(sp, u, -w, halfWidth(u) * W)); }
+        g.forEach((q, i) => (i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y)));
+        c.closePath(); c.fill();
+        c.fillStyle = rgba(paper);
+      }
+      void heart;
+      for (const side of [-1, 1]) {
+        const u = 0.19, i0 = Math.round(u * (N - 1));
+        const e = at(sp, u, side * 1.02, halfWidth(u) * W);
+        const a = Math.atan2(-sp[i0].ty, -sp[i0].tx) + side * 0.25; // long axis runs back along the head
+        // A few slightly shrinking, translucent copies give the patch a very slight soft edge, like the saddle's.
+        for (let n = 0; n < 5; n++) {
+          c.fillStyle = rgba(paper, n === 4 ? 0.6 : 0.35);
+          c.beginPath(); c.ellipse(e.x, e.y, W * 0.55 * (1 - n * 0.07), W * 0.2 * (1 - n * 0.07), a, 0, Math.PI * 2); c.fill();
+        }
+      }
+      c.restore();
+    };
+
+    // Where point u (0 = snout, 1 = tail) of orca k was at time t. Same circle-plus-wave as spine(), for one point.
+    const pointAt = (k: number, t: number, u: number, L: number, R: number, amp: number): XY => {
+      const a = t * 0.62 + k * Math.PI - (u * L) / R;
+      const r = R + amp * (0.12 + 0.88 * u * u) * Math.sin(u * 5.2 - (t + k * 1.3) * 5.0);
+      return { x: Math.cos(a) * r, y: Math.sin(a) * r };
+    };
+
+    // Ripples spread from where the orcas have been: a bow wave from each snout, and rings from each fluke
+    // stroke. Positions are re-derived from time, so each ring stays where it was made while it expands and fades.
+    const CREST_PTS = 36;
+    const TH = Array.from({ length: CREST_PTS + 1 }, (_, i) => (i / CREST_PTS) * Math.PI * 2);
+    const COS = TH.map(Math.cos), SIN = TH.map(Math.sin);
+    const drawWake = (t: number, L: number, R: number, amp: number) => {
+      const LIFE = 2.8, SPEED = S * 0.09, CRESTS = 4, GAP = S * 0.024;
+      // One wavering crest: a ring whose radius is nudged by a few harmonics, so it reads as water, not a compass circle.
+      const crest = (q: XY, rad: number, a: number, seed: number, age: number) => {
+        c.globalAlpha = a;
+        c.beginPath();
+        for (let i = 0; i <= CREST_PTS; i++) {
+          const th = TH[i];
+          const w = 1 + 0.028 * Math.sin(3 * th + seed) + 0.018 * Math.sin(5 * th + seed * 2.1 + age * 1.6) + 0.01 * Math.sin(9 * th + seed * 3.7 - age * 2.3) + 0.006 * Math.sin(14 * th + seed * 5.3 + age * 3.1);
+          const x = q.x + COS[i] * rad * w, y = q.y + SIN[i] * rad * w;
+          if (i) c.lineTo(x, y); else c.moveTo(x, y);
+        }
+        c.stroke();
+      };
+      const rings = (period: number, u: number, strength: number, offset: number) => {
+        for (let k = 0; k < 2; k++) {
+          for (let j = Math.ceil((t - LIFE) / period); j * period <= t; j++) {
+            const te = j * period + offset, age = t - te;
+            if (age < 0 || age > LIFE) continue;
+            const q = pointAt(k, te, u, L, R, amp);
+            const f = age / LIFE, rad = 2 + age * SPEED;
+            // Fade each ring out before it reaches the panel edge, so it never ends in a hard line.
+            const edge = clamp01((S * 0.5 - (Math.hypot(q.x, q.y) + rad * 1.04)) / (S * 0.14));
+            const fade = Math.pow(1 - f, 1.4) * Math.min(1, age * 4) * strength * smooth(edge);
+            if (fade < 0.01) continue;
+            // A small packet of crests per emission: each is fainter, thinner and closer in than the last, and
+            // the spacing is slightly uneven, like a real wave train.
+            const seed = j * 1.7 + k * 5 + u;
+            let r = rad;
+            for (let n = 0; n < CRESTS; n++) {
+              c.lineWidth = LW * (1 - 0.17 * n);
+              if (r > 1) crest(q, r, 0.42 * fade * (1 - n * 0.24), seed, age);
+              r -= GAP * (0.7 + f) * (1 + 0.28 * Math.sin(seed * 2.9 + n * 2.3));
+            }
+          }
+        }
+      };
+      const LW = Math.max(0.5, S * 0.0042);
+      c.strokeStyle = rgba(ink);
+      rings(0.32, 0.02, 0.9, 0); // bow wave from the snout
+      rings(0.45, 1.0, 1.0, 0.1); // fluke strokes
+      c.globalAlpha = 1;
+    };
+
+    const draw = (t: number) => {
+      readTheme();
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.clearRect(0, 0, S, S);
+      c.translate(S / 2, S / 2);
+      const R = S * 0.275, L = S * 0.5, W = S * 0.058, amp = S * 0.03;
+      drawWake(t, L, R, amp);
+      // Rear orca first so the nearer one overlaps it where they cross paths.
+      drawOrca(1, t, L, R, W, amp);
+      drawOrca(0, t, L, R, W, amp);
+    };
+
+    if (reduced) { draw(2.2); return; }
+
+    // Run only while the logo is on screen and the tab is visible.
+    // Draws on every display frame, like the landing sketch. Motion comes from the frame's own timestamp, so
+    // the speed is the same at any refresh rate and it only looks smoother.
+    let raf = 0, onScreen = true;
+    const frame = (now: number) => {
+      raf = 0;
+      if (!onScreen || document.hidden) return;
+      raf = requestAnimationFrame(frame);
+      draw(now / 1000);
+    };
+    const wake = () => { if (!raf && onScreen && !document.hidden) raf = requestAnimationFrame(frame); };
+    new IntersectionObserver((es) => { onScreen = es[es.length - 1].isIntersecting; wake(); }).observe(host);
+    document.addEventListener('visibilitychange', wake);
+    draw(performance.now() / 1000);
+    wake();
+  }
+
+  // Wait until the browser is idle so the logo never competes with the first paint or the page's own work.
+  const idle = (window as any).requestIdleCallback as undefined | ((cb: () => void, o?: { timeout: number }) => void);
+  const go = () => (idle ? idle(start, { timeout: 1500 }) : setTimeout(start, 200));
+  if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true });
+</script>

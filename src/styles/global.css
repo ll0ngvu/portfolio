@@ -13,10 +13,19 @@ body {
 a { color: var(--fg); }
 button { font: inherit; color: inherit; cursor: pointer; }
 .meta { font-size: 13px; color: var(--mute); }
-.shell { display: grid; height: 100vh; overflow: hidden; grid-template-columns: 200px minmax(0, 1fr); }
-.shell.three { grid-template-columns: 200px minmax(0, 1fr) 300px; }
+.shell { display: grid; height: 100vh; overflow: hidden; grid-template-columns: 208px minmax(0, 1fr); }
+.shell.three { grid-template-columns: 208px minmax(0, 1fr) 300px; }
 .panel { overflow-y: auto; height: 100%; }
-.side { border-right: 1px solid var(--fg); padding: 28px 16px 18px; display: flex; flex-direction: column; gap: 22px; }
+.side {
+  border-right: 1px solid var(--fg); padding: 28px 16px 18px; display: flex; flex-direction: column; gap: 22px;
+  /* Never let a scrollbar or sideways scroll change the panel's width (and with it the logo). */
+  overflow-x: hidden; scrollbar-width: none;
+}
+.side::-webkit-scrollbar { display: none; }
+/* The logo and the directory tree sit at exactly the same spot on every page: no per-page offsets. */
+.side .tree { margin-top: 28px; }
+/* The logo is as wide as the whole panel, so it cancels the panel's side padding. */
+.logo-link { align-self: center; display: block; width: 199px; margin-inline: -16px; }
 .rail { border-left: 1px solid var(--fg); padding: 24px 16px 40px; display: flex; flex-direction: column; overflow: hidden; }
 h1.page { font-size: 38px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; margin: 0 0 12px; }
 .ph { background: var(--line); display: flex; align-items: center; justify-content: center; color: var(--mute); font-size: 13px; }

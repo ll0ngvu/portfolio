@@ -1,0 +1,28 @@
+/* Phone layout (600px and narrower): a slim sticky top bar with a Menu button, then the page, then the index. */
+.brand, .menu-btn { display: none; }
+@media (max-width: 600px) {
+  html { scroll-padding-top: 72px; }
+  body { font-size: 16px; }
+  .side {
+    position: sticky; top: 0; z-index: 20; background: var(--bg);
+    flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0 12px;
+    padding: calc(6px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 6px calc(16px + env(safe-area-inset-left));
+    border-bottom: 1px solid var(--fg);
+    max-height: 100dvh; overflow-y: auto;
+  }
+  .side .logo-link { width: 56px; margin: 0; flex: none; align-self: center; }
+  .side .logo-link .logo { width: 56px; height: 56px; margin: 0; }
+  .brand { display: block; flex: 1; font-size: 15px; font-weight: 500; letter-spacing: -0.01em; }
+  .menu-btn {
+    display: block; background: none; border: 1px solid var(--fg); padding: 0 14px; min-height: 40px;
+    font-size: 14px; border-radius: 0;
+  }
+  .side .tree { display: none; flex-basis: 100%; margin: 0; padding: 10px 0 18px; font-size: 15px; }
+  html[data-menu='open'] .side .tree { display: flex; }
+  .side .tree .tr, .side .tree .tr.gap { min-height: 36px; }
+  .side .tree .tr.gap { min-height: 12px; }
+  .side .tree a, .side .tree button { padding: 8px 0; }
+  .side .tree .tr { gap: 0; }
+  .rail { height: auto; overflow: visible; padding: 20px calc(16px + env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
+  h1.page { font-size: 32px; }
+}

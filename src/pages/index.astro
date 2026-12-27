@@ -50,4 +50,14 @@ import IndexTable from '../components/IndexTable.astro';
   .intro p { margin: 0; line-height: 2.1; }
   .greet { text-align: center; margin-bottom: 22px; }
   @media (max-width: 900px) { .home { height: auto; } .sketch { height: 142px; } .pad.list { height: 70vh; } }
+  @media (max-width: 600px) {
+    .home { padding: 16px 0 32px; gap: 28px; }
+    .pad.sketchwrap { padding-top: 0; }
+    .sketch { height: min(62vw, 300px); }
+    .intro { font-size: 15px; }
+    .intro p { line-height: 1.8; }
+    .intro .body { display: flex; flex-direction: column; gap: 10px; }
+    .greet { margin-bottom: 14px; }
+    .pad.list { height: auto; min-height: 0; }
+  }
 </style>

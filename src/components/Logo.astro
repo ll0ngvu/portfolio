@@ -1,282 +1,284 @@
 ---
-// Two orcas circling each other (top-down view), drawn live on a plain 2D canvas: no animation library.
-// Cost control: nothing runs until the page is idle, drawing stops while the
-// logo is off-screen or the tab is hidden, and `transition:persist` keeps one canvas alive across page swaps.
+// A glowing jellyfish, drawn live on a plain 2D canvas: no animation library.
+// It swims in strokes (a quick squeeze of the bell, then a glide) across an invisible box, with an occasional slow
+// pirouette. Its core glows, lights ripple around the rim and beads of light slide down the tentacles.
+// Cost control: nothing runs until the page is idle, drawing stops while the logo is off-screen or the tab is hidden,
+// halos and dots are small gradient sprites drawn once and reused (no blur filters), and `transition:persist` keeps one
+// canvas alive across page swaps. In dark mode it is silver with a soft red glow inside the bell; in light mode it is deep blue.
 ---
-<div class="logo" data-orca-logo transition:persist="orca-logo" role="img" aria-label="Two orcas swimming in a circle"></div>
+<div class="logo" data-jelly-logo transition:persist="jelly-logo" role="img" aria-label="A glowing jellyfish swimming"></div>
 <style>
   /* Fixed 150px square, centred in the panel (the link around it stays 199px wide). */
   .logo { width: 150px; height: 150px; margin: -4px auto -16px; contain: layout paint size; }
   .logo :global(canvas) { display: block; width: 100%; height: 100%; }
 </style>
 <script>
-  type Pt = { x: number; y: number; nx: number; ny: number; tx: number; ty: number };
-  type XY = { x: number; y: number };
+  const ST = { cursor: 'curious' };
+  const PAL = { dark: ['#f4f7fb', '#aab4c2', '#ff4a5e'], light: ['#2f4a78', '#4d6fa8', '#c9456f'] };
+  const PARAMS = { r: .118, sy: 1.08, len: .36, M: 20, tent: 11, arms: 3, T: 4, wx: .1, wy: .025, cy: .37, bob: .03, lim: .14, wave: .4, ex_: .15, ey_: .1, spd: .22, turn: 1 };
+  const host = document.querySelector<HTMLElement>('[data-jelly-logo]')!;
 
-  const host = document.querySelector<HTMLElement>('[data-orca-logo]')!;
-  const N = 44; // spine points per orca
+const TAU=Math.PI*2, PI=Math.PI, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rgba=(h,a)=>`rgba(${parseInt(h.slice(1,3),16)},${parseInt(h.slice(3,5),16)},${parseInt(h.slice(5,7),16)},${a})`;
+const rnd=(()=>{let s=11;return()=>{s=(s*16807)%2147483647;return s/2147483647}})();
+const ease=v=>.5-.5*Math.cos(PI*clamp(v,0,1));
+const angDiff=(a,b)=>((a-b+PI)%TAU+TAU)%TAU-PI;
+const cf=s=>{s=((s%1)+1)%1;return s<.28?ease(s/.28):ease(1-(s-.28)/.72)};  // contraction curve: quick squeeze, slow release
+// ---- cached sprites ---------------------------------------------------------
+const sprites={};
+function glowSprite(h){const k='g'+h;if(sprites[k])return sprites[k];
+  const s=128,cv=document.createElement('canvas');cv.width=cv.height=s;const g=cv.getContext('2d');
+  const gr=g.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);
+  gr.addColorStop(0,rgba(h,.42));gr.addColorStop(.45,rgba(h,.11));gr.addColorStop(1,rgba(h,0));
+  g.fillStyle=gr;g.fillRect(0,0,s,s);return sprites[k]=cv}
+function dotSprite(h){const k='d'+h;if(sprites[k])return sprites[k];
+  const s=32,cv=document.createElement('canvas');cv.width=cv.height=s;const g=cv.getContext('2d');
+  const gr=g.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);
+  gr.addColorStop(0,rgba(h,1));gr.addColorStop(.3,rgba(h,.85));gr.addColorStop(.6,rgba(h,.2));gr.addColorStop(1,rgba(h,0));
+  g.fillStyle=gr;g.fillRect(0,0,s,s);return sprites[k]=cv}
 
-  const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
-  const smooth = (v: number) => v * v * (3 - 2 * v);
+// ---- jellyfish model ----------------------------------------------------------
+function makeChains(n,M,rootSpread,len,seg0,rates,amp,sp){
+  const a=[];for(let i=0;i<n;i++){const u=n===1?0:(i/(n-1))*2-1;
+    a.push({u,rs:rootSpread,z:1,ang:new Array(M-1).fill(PI/2),spread:u*rootSpread,seg:len/(M-1)*(.8+.4*rnd()),sw:rnd()*TAU,
+      amp:amp*(.7+.6*rnd()),sp:sp*(.85+.3*rnd()),r0:rates[0],r1:rates[1],pts:Array.from({length:M},()=>({x:0,y:0}))})}
+  return a}
+function makeJelly(S,o,k){
+  const J={o,k,S,r:o.r*S,x:S/2,y:S*.36,vx:0,vy:0,tilt:0,ph:rnd(),c:0,cl:0,ex:0,off:{x:0,y:0},cur:{x:0,y:0},base:PI/2,
+    rx:0,ry:0,sag:0,cs:1,sn:0,sx:o.sx||1,sy:o.sy||1,rings:[],sparks:[],lastF:0,motes:[],wp:null,wpT:0,hd:-Math.PI/2,sp:0,sf:0,pw:1,skew:0,skewT:0,mode:null};
+  J.lastF=Math.floor(J.ph-.1);
+  for(let i=0;i<(o.motes||0);i++)J.motes.push({x:rnd()*S,y:rnd()*S,ix:0,iy:0,vy:-(.008+rnd()*.018)*S,ph:rnd()*TAU,s:.6+rnd()*.8});
+  J.tent=makeChains(o.tent,o.M,.22,o.len*S,0,[10,2.2],o.wave,1.6);
+  J.arms=makeChains(o.arms,o.M,.12,o.len*S*.8,0,[8,1.8],o.wave*1.3,1.3);
+  J.tent.forEach((T,i)=>T.th=(i+.5)/J.tent.length*TAU+(i%2?.2:0));J.arms.forEach((T,i)=>T.th=(i+.5)/J.arms.length*TAU+.5);
+  J.phi=0;J.twist=0;J.spinCool=0;J.cr=0;J.cb=0;J.rxm=J.r;
+  J.warts=Array.from({length:64},()=>({e:.15+rnd()*1.35,th:rnd()*TAU,s:.5+rnd()}));
+  return J}
+const W=(J,lx,ly)=>({x:J.x+lx*J.cs-ly*J.sn,y:J.y+lx*J.sn+ly*J.cs});
+const domePt=(J,a,k)=>{const ca=Math.cos(a),w=Math.pow(Math.abs(ca),2.2),w3=Math.pow(Math.abs(ca),3.5);
+  // the margin swings in and DOWN first (the flap that makes the jet); the crown barely moves
+  const x=-J.rx*k*ca*(1-.3*J.cr*w);
+  return{x:x+J.skew*J.rx*.3*Math.sin(a)*k,y:-J.ry*k*Math.pow(Math.sin(a),.8)+(1-k)*J.ry*.15+J.ry*.55*J.cr*w3*k+J.skew*J.ry*.2*x/J.rx}};
+const lipY=(J,x)=>J.sag*(1-(x/J.rxm)*(x/J.rxm))+J.ry*.55*J.cr+J.skew*J.ry*.2*x/J.rx;
 
-  // Half-width of the body along its length, u: 0 = snout, 1 = tail stock.
-  const halfWidth = (u: number) => {
-    // Rounded, blunt head (elliptical), widest just behind the flippers, then a long taper to the tail stock.
-    if (u < 0.32) { const k = (0.32 - u) / 0.32; return Math.sqrt(Math.max(0, 1 - k * k)); }
-    const k = clamp01((u - 0.32) / 0.6);
-    return Math.pow(1 - smooth(Math.pow(k, 0.85)), 0.85) * 0.84 + 0.16;
-  };
+function stepJelly(J,t,dt,card){
+  const S=J.S,o=J.o,m=card.mouse;
+  // pulse: quick squeeze, long gentle release
+  let prox=0;
+  if(m.inside&&ST.cursor!=='none')prox=clamp(1-Math.hypot(m.x-J.x,m.y-J.y)/(S*.55),0,1);
+  J.ex+=(prox-J.ex)*Math.min(1,dt*1.5);
+  J.ph+=dt/o.T*(1+.3*J.ex);
+  const fl=Math.floor(J.ph-.1);
+  if(fl!==J.lastF){J.lastF=fl;
+    if(o.rings){J.rings.push({t0:t});if(J.rings.length>3)J.rings.shift()}
+    // the squeeze pushes nearby water (and specks) outward
+    for(const p of J.motes){const dx=p.x-J.x,dy=p.y-(J.y+J.r*.6),d=Math.hypot(dx,dy),R=S*.42;
+      if(d<R&&d>1){const f=Math.pow(1-d/R,2)*S*.14;p.ix+=dx/d*f;p.iy+=dy/d*f}}
+    if(o.shed){for(let j=0;j<22;j++){const x=(j/21*2-1)*J.rx*.95,q=W(J,x,lipY(J,x));
+      J.sparks.push({x:q.x,y:q.y,vx:(x/J.rx)*S*.06+(rnd()-.5)*S*.02,vy:S*(.015+rnd()*.045),age:0,life:3+rnd()*1.6,sz:.5+rnd()*.9,k:j%3})}
+      if(J.sparks.length>90)J.sparks.splice(0,J.sparks.length-90)}}
+  const dm=Math.exp(-dt*1.3);
+  for(const p of J.motes){p.x+=(Math.sin(t*.37+p.ph)*.012*S+p.ix)*dt+Math.cos(t*.21+p.ph*2)*.004*S*dt;p.y+=(p.vy+p.iy)*dt;p.ix*=dm;p.iy*=dm;if(p.y<-4){p.y=S+4;p.x=rnd()*S}else if(p.y>S+6){p.y=-4;p.x=rnd()*S}if(p.x<-6)p.x=S+4;else if(p.x>S+6)p.x=-4}
+  const dsp=Math.exp(-dt*.8);
+  for(let i=J.sparks.length-1;i>=0;i--){const p=J.sparks[i];p.age+=dt;if(p.age>p.life){J.sparks.splice(i,1);continue}p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=dsp;p.vy*=dsp}
+  const s=J.ph;J.c=cf(s);J.cl=cf(s-.16);
+  J.cr=cf(s+.05);J.cb=cf(s-.04);
+  J.rx=J.r*(1.1-.1*J.cb)*J.sx;J.ry=J.r*(.64+.2*J.cb)*J.sy;J.rxm=J.rx*(1-.3*J.cr);J.sag=J.ry*(.14*(1-J.cr)+.02);
+  // Cross the invisible box in long and short strokes: aim for a far corner, steer gently while pulsing, and give every stroke its own strength.
+  const ecx=S/2,ecy=S*.36,bx=S*o.ex_,by=S*o.ey_,UP=-PI/2;
+  const out=(x,y)=>Math.max(Math.abs(x-ecx)/bx,Math.abs(y-ecy)/by);
+  const far=()=>{let best=null,bd=-1;for(let i=0;i<4;i++){const p={x:ecx+(rnd()*2-1)*bx*.92,y:ecy+(rnd()*2-1)*by*.92},d=Math.hypot(p.x-J.x,(p.y-J.y)*1.6);if(d>bd){bd=d;best=p}}return best};
+  if(!J.wp||Math.hypot(J.wp.x-J.x,J.wp.y-J.y)<S*.07||t>J.wpT){J.wp=far();J.wpT=t+16;
+    if(!J.mode){if(J.spinCool<=0&&rnd()<.4){J.mode='spin';J.mStart=J.ph;J.mLen=1.3;J.spinCool=3}else J.spinCool--}}
+  let tg=J.wp;
+  if(m.inside&&(ST.cursor==='curious'||ST.cursor==='shy')){let px=m.x,py=m.y;if(ST.cursor==='shy'){px=2*ecx-m.x;py=2*ecy-m.y}
+    tg={x:clamp(px,ecx-bx,ecx+bx),y:clamp(py,ecy-by,ecy+by)}}
+  const sf=((J.ph%1)+1)%1;
+  if(J.sf>sf+.5)J.pw=.4+rnd()*.9;J.sf=sf;                       // a new stroke: short and gentle, or long and strong
+  const dd=out(J.x,J.y),dh=angDiff(Math.atan2(tg.y-J.y,tg.x-J.x),J.hd);
+  if(J.mode==='spin'){const p=(J.ph-J.mStart)/J.mLen;
+    if(p>=1){J.mode=null;J.phi=0;J.twist=0}else{const pp=clamp(p,0,1);J.phi=TAU*ease(pp);J.twist=Math.pow(Math.sin(PI*pp),.8)}}
+  else{J.hd+=clamp(dh*(1-Math.exp(-dt*.8)),-.55*dt,.55*dt);J.twist+=(0-J.twist)*(1-Math.exp(-dt*4));if(J.twist<.002)J.twist=0}
+  J.tilt=angDiff(J.hd,UP);
+  J.cs=Math.cos(J.tilt);J.sn=Math.sin(J.tilt);
+  const skT=J.mode==='spin'?0:clamp(dh/.7,-1,1)*Math.pow(J.c,.8)*.9;   // when it needs to turn, one side of the bell squeezes harder
+  J.skew+=(skT-J.skew)*(1-Math.exp(-dt*3));
+  const sq=(sf<.3?Math.pow(Math.sin(PI*sf/.3),1.2):0)+((sf>=.3&&sf<.55)?.35*Math.sin(PI*(sf-.3)/.25):0);  // main jet, then the push from the recoil
+  const A=S*o.spd*sq*J.pw*(J.mode==='spin'?.4:1);
+  J.vx+=Math.cos(J.hd)*A*dt;J.vy+=Math.sin(J.hd)*A*dt+S*.016*dt;
+  if(dd>1){const k=(dd-1)*5;J.vx+=(ecx-J.x)*k*dt;J.vy+=(ecy-J.y)*k*dt}
+  const drg=Math.exp(-dt*1.3);J.vx*=drg;J.vy*=drg;
+  J.x+=J.vx*dt;J.y+=J.vy*dt;
+  // water current from the cursor's own movement
+  let cux=0,cuy=0;
+  if(m.inside&&(ST.cursor==='currents'||ST.cursor==='curious')){const f=ST.cursor==='currents'?1:.5;
+    cux=clamp(card.mv.x/S,-1.2,1.2)*.35*f*Math.max(prox,.35);cuy=clamp(card.mv.y/S,-1.2,1.2)*.2*f*Math.max(prox,.35)}
+  J.cur.x+=(cux-J.cur.x)*Math.min(1,dt*3);J.cur.y+=(cuy-J.cur.y)*Math.min(1,dt*3);
+  const gx=J.cur.x-Math.cos(J.hd)*.85-J.vx/S*1.5,gy=.4+J.cur.y-Math.sin(J.hd)*.85-J.vy/S*1.5;
+  const tb=Math.atan2(gy,gx);J.base+=angDiff(tb,J.base)*Math.min(1,dt*4);
+  // chains: each segment lags the one above it, plus a travelling wave
+  const upd=(T,ax,ay,flare)=>{
+    const a=W(J,ax,ay);T.pts[0].x=a.x;T.pts[0].y=a.y;
+    const n=T.ang.length,rb=J.base+T.spread*(1-flare*J.c);
+    for(let i=0;i<n;i++){
+      const tg=i?T.ang[i-1]:rb,rate=T.r0+(T.r1-T.r0)*(i/n);
+      T.ang[i]+=angDiff(tg,T.ang[i])*(1-Math.exp(-dt*rate));
+      const aw=T.ang[i]+T.amp*Math.sin(i*.42-t*T.sp+T.sw)*(i/n);
+      T.pts[i+1].x=T.pts[i].x+Math.cos(aw)*T.seg;T.pts[i+1].y=T.pts[i].y+Math.sin(aw)*T.seg}};
+  const tw=J.twist;
+  const place=(T,R,ay,flare)=>{const ph=T.th+J.phi,cv=Math.cos(ph);T.z=Math.sin(ph);T.spread=T.rs*cv;
+    const x=R*cv;upd(T,x,ay(x)+T.z*J.ry*.1,flare);
+    if(tw>.002){const n=T.pts.length-1;           // pirouette: strands wind around the axis, trailing the spin
+      for(let i=1;i<=n;i++){const u=i/n,ph2=ph-2.6*u*tw,dx=R*(1+.45*tw*Math.sin(PI*u))*Math.cos(ph2)-x;
+        T.pts[i].x+=J.cs*dx*Math.min(1,u*4);T.pts[i].y+=J.sn*dx*Math.min(1,u*4)}}};
+  for(const T of J.tent)place(T,J.rxm*.9,x=>lipY(J,x),.9);
+  for(const T of J.arms)place(T,J.rxm*.28,()=>-J.ry*.08,.5);
+}
+
+function trace(g,pts,a,b){g.moveTo(pts[a].x,pts[a].y);
+  for(let i=a+1;i<b;i++)g.quadraticCurveTo(pts[i].x,pts[i].y,(pts[i].x+pts[i+1].x)/2,(pts[i].y+pts[i+1].y)/2);
+  g.lineTo(pts[b].x,pts[b].y)}
+function ribbon(g,pts,w0,pw){const n=pts.length,L=[],R=[];
+  for(let i=0;i<n;i++){const p=pts[i],a=pts[Math.max(0,i-1)],b=pts[Math.min(n-1,i+1)];
+    let tx=b.x-a.x,ty=b.y-a.y;const m=Math.hypot(tx,ty)||1;tx/=m;ty/=m;
+    const w=w0*Math.pow(1-i/(n-1),pw);L.push([p.x-ty*w,p.y+tx*w]);R.push([p.x+ty*w,p.y-tx*w])}
+  g.beginPath();g.moveTo(L[0][0],L[0][1]);for(let i=1;i<n;i++)g.lineTo(L[i][0],L[i][1]);
+  for(let i=n-1;i>=0;i--)g.lineTo(R[i][0],R[i][1]);g.closePath()}
+function bellPath(g,J){
+  g.beginPath();const N=30;
+  for(let i=0;i<=N;i++){const p=domePt(J,i/N*PI,1);i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y)}
+  const n=16;
+  for(let i=0;i<n;i++){const x0=J.rxm*(1-2*i/n),x1=J.rxm*(1-2*(i+1)/n),xm=(x0+x1)/2;
+    g.quadraticCurveTo(xm,lipY(J,xm)+J.ry*.1,x1,lipY(J,x1))}
+  g.closePath()}
+function drawHalo(g,J,c,dark,amt,t){
+  const r=J.r*2.4*(1+.06*J.c);g.globalAlpha=(dark?.8:.4)*amt*(1+J.ex*.4);
+  g.drawImage(glowSprite(c),J.x-r,J.y-r*.8,r*2,r*2);g.globalAlpha=1}
+
+function drawLantern(g,J,t,[c1,c2,c3],dark,lw){
+  const metal=dark,gl=dark?1:.55,bst=1+J.ex*.35;
+  drawHalo(g,J,dark?c2:c1,dark,dark?1.25:2.8,t);
+  g.lineCap='round';g.lineJoin='round';
+  const d1=dotSprite(c1),d3=dotSprite(c3),put=(sp,x,y,s,a)=>{g.globalAlpha=Math.min(1,a);g.drawImage(sp,x-s,y-s,s*2,s*2);g.globalAlpha=1};
+  for(const T of J.arms){g.fillStyle=rgba(metal?c2:c3,(metal?.13:.2)*bst);ribbon(g,T.pts,J.r*.11,.8);g.fill()}
+  const M=J.o.M,ch=[[0,Math.floor(M*.4),1],[Math.floor(M*.4),Math.floor(M*.75),.5],[Math.floor(M*.75),M-1,.2]];
+  // tentacles on one side of the body: strands behind the bell are dimmer, strands in front are drawn over it
+  const strands=back=>{const sd=back?.7:1;
+    for(const [a,b,al] of ch){
+      g.strokeStyle=rgba(c2,.07*al*gl*bst*sd);g.lineWidth=4*lw;g.beginPath();for(const T of J.tent)if((T.z<0)===back)trace(g,T.pts,a,b);g.stroke();
+      g.strokeStyle=rgba(c2,.55*al*bst*sd);g.lineWidth=.8*lw;g.beginPath();for(const T of J.tent)if((T.z<0)===back)trace(g,T.pts,a,b);g.stroke()}
+    J.tent.forEach((T,k)=>{if((T.z<0)!==back)return;for(let q=0;q<2;q++){const u=((t*.27+T.sw/TAU+q*.5)%1),f=u*(T.pts.length-1),i=Math.min(T.pts.length-2,Math.floor(f)),r=f-i;
+      const x=T.pts[i].x+(T.pts[i+1].x-T.pts[i].x)*r,y=T.pts[i].y+(T.pts[i+1].y-T.pts[i].y)*r;
+      put(d1,x,y,J.r*.09*(1-u*.5),.95*Math.pow(1-u,.6)*bst*sd)}})};
+  strands(true);
+  g.save();g.translate(J.x,J.y);g.rotate(J.tilt);
+  bellPath(g,J);
+  const gr=g.createRadialGradient(0,-J.ry*.35,0,0,-J.ry*.3,J.rx*1.05);
+  gr.addColorStop(0,rgba(c3,(metal?.5:.55)*bst));gr.addColorStop(.3,rgba(c3,metal?.12:0));gr.addColorStop(.5,rgba(c2,metal?.28:.24));gr.addColorStop(.8,rgba(c1,.13));gr.addColorStop(1,rgba(c1,.3));
+  g.fillStyle=gr;g.fill();
+  if(metal){ // brushed-metal sheen: bands of light across the bell, plus a glint that slides with the spin
+    const lg=g.createLinearGradient(-J.rx,0,J.rx,0);
+    [[0,.02],[.1,.34],[.22,.06],[.4,.42],[.56,.08],[.74,.34],[.9,.1],[1,.02]].forEach(([p,a])=>lg.addColorStop(p,rgba(c1,a*bst)));
+    bellPath(g,J);g.fillStyle=lg;g.fill();
+    g.strokeStyle=rgba('#ffffff',.55);g.lineWidth=1.2*lw;g.beginPath();
+    const c0=PI*(.5+.2*Math.sin(t*.45+J.phi));for(let i=0;i<=8;i++){const p=domePt(J,c0-.35+.5*i/8,.9);i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y)}g.stroke();
+  }
+  // anatomy: radial canals, the ring canal and the thin inner wall of the bell
+  g.lineWidth=.6*lw;g.strokeStyle=rgba(c1,.16*bst);g.beginPath();
+  for(let j=0;j<18;j++){const a=(j+.5)/18*PI,e=domePt(J,a,.9),m=domePt(J,a,.55);g.moveTo(0,-J.ry*.93);g.quadraticCurveTo(m.x*1.05,m.y,e.x,e.y)}
+  g.stroke();
+  g.strokeStyle=rgba(c1,.26*bst);g.beginPath();for(let i=0;i<=24;i++){const p=domePt(J,PI*(.02+.96*i/24),.9);i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y)}g.stroke();
+  g.strokeStyle=rgba(c2,.22*bst);g.beginPath();for(let i=0;i<=24;i++){const p=domePt(J,PI*(.08+.84*i/24),.78);i?g.lineTo(p.x,p.y+J.ry*.07):g.moveTo(p.x,p.y+J.ry*.07)}g.stroke();
+  // four horseshoe gonads that glow softly, like a brain, and turn with the pirouette
+  const pls=.7+.3*Math.sin(t*1.3);
+  for(const pass of [0,1])for(let i=0;i<4;i++){const th=i*PI/2+.35+J.phi,z=Math.sin(th);if((z>=0)!==!!pass)continue;
+    const gx=J.rx*.3*Math.cos(th)*(1-.3*J.cb),gy=-J.ry*.46+z*J.ry*.06,rr=J.rx*.19,dp=.6+.4*z;
+    g.fillStyle=rgba(c3,(.1+.1*pls)*dp*bst);g.beginPath();g.ellipse(gx,gy,rr,rr*.55,0,0,TAU);g.fill();
+    g.strokeStyle=rgba(c3,(metal?.55:.4)*dp*bst);g.lineWidth=1*lw;g.stroke()}
+  // fine warts on the surface, wrapping around the dome
+  for(const w of J.warts){const th=w.th+J.phi,ce=Math.cos(w.e),z=ce*Math.sin(th);if(z<-.25)continue;
+    const x=J.rx*.97*ce*Math.cos(th)*(1-.3*J.cr*Math.pow(ce,2.2)),y=-J.ry*.97*Math.pow(Math.sin(w.e),.8)+J.ry*.55*J.cr*Math.pow(ce,3.5);
+    put(d1,x,y,J.r*.022*w.s,.3*(.5+.5*Math.max(0,z))*bst)}
+  // margin: scalloped lappets with a few bright sense organs
+  bellPath(g,J);g.strokeStyle=rgba(c1,.1*gl*bst);g.lineWidth=5*lw;g.stroke();g.strokeStyle=rgba(c1,(metal?.9:.55)*bst);g.lineWidth=(metal?1.1:.9)*lw;g.stroke();
+  for(let k=0;k<8;k++){const x=J.rxm*Math.cos((k+.5)/8*PI);put(d1,x,lipY(J,x)+J.ry*.02,J.r*.035,.85*bst)}
+  g.restore();
+  // fine fringe of short tentacles along the margin
+  g.strokeStyle=rgba(c2,.4*bst);g.lineWidth=.7*lw;g.beginPath();
+  for(let j=0;j<34;j++){const x=(j/33*2-1)*J.rxm*.97,p=W(J,x,lipY(J,x)),a=J.base+Math.sin(t*1.7+j*.8)*.28+(x/J.rxm)*.2,L=J.r*.3*(1+.35*Math.sin(j*2.3));
+    g.moveTo(p.x,p.y);g.quadraticCurveTo(p.x+Math.cos(a+.3)*L*.5,p.y+Math.sin(a+.3)*L*.5,p.x+Math.cos(a)*L,p.y+Math.sin(a)*L)}
+  g.stroke();
+  strands(false);
+  // lights around the rim (a ring seen at a slight angle) and glowing bands that wrap around the dome
+  for(let j=0;j<40;j++){const a=j/40*TAU+J.phi,x=J.rxm*Math.cos(a),z=Math.sin(a),p=W(J,x,lipY(J,x)+z*J.ry*.1),b=.5+.5*Math.sin(j*.55-t*2.4),dp=.65+.35*z;
+    put(d1,p.x,p.y,J.r*.05*(.6+b*.9)*(.85+.15*z),(.2+.8*b)*dp*bst)}
+  [[.45,16],[.9,11],[1.25,6]].forEach(([e,m],si)=>{for(let j=0;j<m;j++){const th=(j+(si%2)*.5)/m*TAU+J.phi,x=J.rx*.96*Math.cos(e)*Math.cos(th),y=-J.ry*.96*Math.pow(Math.sin(e),.8),z=Math.cos(e)*Math.sin(th),
+    q=W(J,x,y),b=.5+.5*Math.sin(t*1.5-e*4+j*.9);put(metal?d1:d3,q.x,q.y,J.r*.04*(.6+b),(.12+.5*b)*(.6+.4*z)*(metal?.5:1))}});
+}
+
 
   function start() {
     if (host.dataset.ready) return; // persisted across page swaps: set up once
     host.dataset.ready = '1';
-
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let S = Math.round(host.clientWidth) || 150;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = Math.round(S * dpr);
     host.appendChild(canvas);
-    const c = canvas.getContext('2d')!;
+    const g = canvas.getContext('2d')!;
+    const card = { mouse: { x: 0, y: 0, inside: false }, mv: { x: 0, y: 0 }, pm: { x: 0, y: 0 } };
+    let S = 0, J: any = null;
+    const setup = () => {
+      const s = Math.round(host.clientWidth) || 150;
+      if (s === S) return;
+      S = s; canvas.width = canvas.height = Math.round(S * dpr);
+      J = makeJelly(S, PARAMS, 1);
+    };
+    setup();
 
-    // Orcas take the page's ink colour; the eye patches take its paper colour.
-    let ink = [14, 14, 14], paper = [255, 255, 255];
-    const rgba = (col: number[], a = 1) => `rgba(${col[0]},${col[1]},${col[2]},${a})`;
-    const readTheme = () => {
+    // The pointer only has to be near the logo for the jellyfish to notice it.
+    addEventListener('pointermove', (e) => {
+      const r = canvas.getBoundingClientRect(), m = r.width * 1.2;
+      card.mouse.x = ((e.clientX - r.left) * S) / r.width; card.mouse.y = ((e.clientY - r.top) * S) / r.height;
+      card.mouse.inside = e.clientX > r.left - m && e.clientX < r.right + m && e.clientY > r.top - m && e.clientY < r.bottom + m;
+    }, { passive: true });
+
+    const render = (t: number, dt: number) => {
       const dark = document.documentElement.dataset.theme === 'dark';
-      ink = dark ? [242, 242, 238] : [14, 14, 14];
-      paper = dark ? [14, 14, 14] : [255, 255, 255];
+      card.mv.x += (((card.mouse.x - card.pm.x) / dt) - card.mv.x) * Math.min(1, dt * 8);
+      card.mv.y += (((card.mouse.y - card.pm.y) / dt) - card.mv.y) * Math.min(1, dt * 8);
+      card.pm.x = card.mouse.x; card.pm.y = card.mouse.y;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, S, S);
+      stepJelly(J, t, dt, card);
+      g.globalCompositeOperation = dark ? 'lighter' : 'source-over'; // light adds up on dark; deep colours sit on white
+      drawLantern(g, J, t, dark ? PAL.dark : PAL.light, dark, S / 150);
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
     };
 
-    // Spine of orca k: it follows a perfect circle, plus a tail-weighted swimming wave.
-    const spine = (k: number, t: number, L: number, R: number, amp: number): Pt[] => {
-      const head = t * 0.62 + k * Math.PI; // swimming anticlockwise
-      const phase = k * 1.3;
-      const pts: Pt[] = [];
-      for (let i = 0; i < N; i++) {
-        const u = i / (N - 1);
-        const a = head - (u * L) / R;
-        const env = 0.12 + 0.88 * u * u;
-        const r = R + amp * env * Math.sin(u * 5.2 - (t + phase) * 5.0);
-        pts.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, nx: 0, ny: 0, tx: 0, ty: 0 });
-      }
-      for (let i = 0; i < N; i++) {
-        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(N - 1, i + 1)];
-        let tx = a.x - b.x, ty = a.y - b.y;
-        const m = Math.hypot(tx, ty) || 1; tx /= m; ty /= m;
-        pts[i].tx = tx; pts[i].ty = ty; pts[i].nx = -ty; pts[i].ny = tx;
-      }
-      return pts;
-    };
+    if (reduced) {
+      // A single calm frame, redrawn only when the theme changes.
+      let t = 0; for (let i = 0; i < 500; i++) { t += 1 / 30; stepJelly(J, t, 1 / 30, card); }
+      const still = () => { const dt = 1 / 30; render(t + dt, dt); };
+      still();
+      new MutationObserver(still).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+      return;
+    }
 
-    const at = (sp: Pt[], u: number, lat: number, w: number) => {
-      const f = clamp01(u) * (N - 1), i = Math.min(N - 2, Math.floor(f)), k = f - i;
-      const a = sp[i], b = sp[i + 1];
-      const x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k;
-      let nx = a.nx + (b.nx - a.nx) * k, ny = a.ny + (b.ny - a.ny) * k;
-      const m = Math.hypot(nx, ny) || 1; nx /= m; ny /= m;
-      return { x: x + nx * lat * w, y: y + ny * lat * w, nx, ny };
-    };
-
-    const outline = (sp: Pt[], W: number, side: number): XY[] => {
-      const out: XY[] = [];
-      for (let i = 0; i <= 48; i++) {
-        const u = Math.pow(i / 48, 1.7); // dense near the snout so the head stays round
-        out.push(at(sp, u, side, halfWidth(u) * W));
-      }
-      return out;
-    };
-
-    const drawOrca = (k: number, t: number, L: number, R: number, W: number, amp: number) => {
-      const sp = spine(k, t, L, R, amp);
-      const phase = k * 1.3;
-      c.fillStyle = rgba(ink);
-
-      // Pectoral flippers: asymmetric paddles. A long, convex leading edge and a shorter, flatter
-      // trailing edge meet at a sharp tip. They flap gently.
-      for (const side of [-1, 1]) {
-        const u = 0.33, i0 = Math.round(u * (N - 1));
-        const base = at(sp, u, side * 0.8, W * halfWidth(u));
-        const a = Math.atan2(base.ny * side * 0.85 - sp[i0].ty * 0.5, base.nx * side * 0.85 - sp[i0].tx * 0.5) + side * 0.14 * Math.sin(t * 5 + side + phase);
-        const lead = (-Math.sin(a) * sp[i0].tx + Math.cos(a) * sp[i0].ty) > 0 ? 1 : -1; // side facing the head
-        const len = W * 1.75, wd = W * 0.6 * lead;
-        c.save(); c.translate(base.x, base.y); c.rotate(a); c.scale(len, 1);
-        c.beginPath();
-        c.moveTo(0, 0.3 * wd);
-        c.bezierCurveTo(0.25, 1.05 * wd, 0.8, 0.95 * wd, 1.0, -0.12 * wd);
-        c.bezierCurveTo(0.8, -0.35 * wd, 0.45, -0.5 * wd, 0.1, -0.35 * wd);
-        c.closePath(); c.fill();
-        c.restore();
-      }
-
-      // Tail flukes: broad, swept-back lobes with pointed tips and a notch in the middle.
-      const tail = at(sp, 1, 0, 1), pre = at(sp, 0.93, 0, 1);
-      const dx = tail.x - pre.x, dy = tail.y - pre.y, dm = Math.hypot(dx, dy) || 1;
-      const bx = dx / dm, by = dy / dm; // backward direction
-      const lx = -by, ly = bx;
-      const FK = 1.2; // fluke scale relative to body width
-      const P = (back: number, lat: number) => ({ x: tail.x + (bx * back + lx * lat) * W * FK, y: tail.y + (by * back + ly * lat) * W * FK });
-      const fl = (b1: number, l1: number, b2: number, l2: number, b3: number, l3: number) => {
-        const q1 = P(b1, l1), q2 = P(b2, l2), q3 = P(b3, l3);
-        c.bezierCurveTo(q1.x, q1.y, q2.x, q2.y, q3.x, q3.y);
-      };
-      c.beginPath();
-      const s0 = P(-0.25, 0.12); c.moveTo(s0.x, s0.y);
-      fl(0.05, 0.5, 0.2, 0.95, 0.8, 1.3);    // leading edge out to the right tip
-      fl(0.8, 0.95, 0.85, 0.5, 0.6, 0.04);   // trailing edge back to the notch
-      fl(0.85, -0.5, 0.8, -0.95, 0.8, -1.3); // ...and out to the left tip
-      fl(0.2, -0.95, 0.05, -0.5, -0.25, -0.12);
-      c.closePath(); c.fill();
-
-      // Body silhouette.
-      const left = outline(sp, W, 1);
-      const right = outline(sp, W, -1).reverse();
-      const body = [...left, ...right];
-      c.beginPath();
-      body.forEach((q, i) => (i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y)));
-      c.closePath(); c.fill();
-
-      // Eye patches sit on the sides of the head, so from above only a sliver shows at each edge.
-      // Clip to the body so the white can never spill outside the silhouette.
-      c.save();
-      c.clip();
-      c.fillStyle = rgba(paper);
-
-      // Saddle patch: the pale marking on the back behind the dorsal fin. It is an elongated heart, lobes towards
-      // the head and the point towards the tail, with a dark gap down the middle, and its edges fade out
-      // rather than ending in a hard line. Each orca's is slightly lopsided, as real ones are.
-      const heart: XY[] = [];
-      {
-        const U0 = 0.41, U1 = 0.69, UC = (U0 + U1) / 2; // head-most lobe edge, tail-most point
-        const SIZE = 0.85; // overall patch size, shrinking about its centre
-        const lop = k ? 1.1 : 0.92; // one lobe a little bigger than the other
-        const draw = (sc: number) => {
-          c.beginPath();
-          for (let i = 0; i < 48; i++) {
-            const th = (i / 48) * Math.PI * 2;
-            const hx = 16 * Math.pow(Math.sin(th), 3);
-            const hy = 13 * Math.cos(th) - 5 * Math.cos(2 * th) - 2 * Math.cos(3 * th) - Math.cos(4 * th);
-            const yn = (hy + 17) / 29; // 0 = point, 1 = top of the lobes
-            let l = (hx / 16) * 0.8 * (hx > 0 ? lop : 2 - lop);
-            let u = U1 - yn * (U1 - U0);
-            u = UC + (u - UC) * sc * SIZE; l *= sc * SIZE;
-            const q = at(sp, u, l, halfWidth(u) * W);
-            if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y);
-          }
-          c.closePath(); c.fill();
-        };
-        // Stack a few shrinking copies at low opacity: solid in the middle, soft at the edge.
-        const base = c.fillStyle;
-        for (let n = 0; n < 8; n++) { c.fillStyle = rgba(paper, 0.3); draw(1.02 - n * 0.05); }
-        c.fillStyle = base;
-        // The gap: a thin dark strip down the middle, closing towards the point of the heart.
-        c.fillStyle = rgba(ink);
-        c.beginPath();
-        const g: XY[] = [];
-        for (let i = 0; i <= 10; i++) { const u = UC + (U0 - 0.02 + ((U1 - U0 - 0.06) * i) / 10 - UC) * SIZE; const w = (0.2 * (1 - i / 10) + 0.03) * SIZE; g.push(at(sp, u, w, halfWidth(u) * W)); }
-        for (let i = 10; i >= 0; i--) { const u = UC + (U0 - 0.02 + ((U1 - U0 - 0.06) * i) / 10 - UC) * SIZE; const w = (0.2 * (1 - i / 10) + 0.03) * SIZE; g.push(at(sp, u, -w, halfWidth(u) * W)); }
-        g.forEach((q, i) => (i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y)));
-        c.closePath(); c.fill();
-        c.fillStyle = rgba(paper);
-      }
-      void heart;
-      for (const side of [-1, 1]) {
-        const u = 0.19, i0 = Math.round(u * (N - 1));
-        const e = at(sp, u, side * 1.02, halfWidth(u) * W);
-        const a = Math.atan2(-sp[i0].ty, -sp[i0].tx) + side * 0.25; // long axis runs back along the head
-        // A few slightly shrinking, translucent copies give the patch a very slight soft edge, like the saddle's.
-        for (let n = 0; n < 5; n++) {
-          c.fillStyle = rgba(paper, n === 4 ? 0.6 : 0.35);
-          c.beginPath(); c.ellipse(e.x, e.y, W * 0.55 * (1 - n * 0.07), W * 0.2 * (1 - n * 0.07), a, 0, Math.PI * 2); c.fill();
-        }
-      }
-      c.restore();
-    };
-
-    // Where point u (0 = snout, 1 = tail) of orca k was at time t. Same circle-plus-wave as spine(), for one point.
-    const pointAt = (k: number, t: number, u: number, L: number, R: number, amp: number): XY => {
-      const a = t * 0.62 + k * Math.PI - (u * L) / R;
-      const r = R + amp * (0.12 + 0.88 * u * u) * Math.sin(u * 5.2 - (t + k * 1.3) * 5.0);
-      return { x: Math.cos(a) * r, y: Math.sin(a) * r };
-    };
-
-    // Ripples spread from where the orcas have been: a bow wave from each snout, and rings from each fluke
-    // stroke. Positions are re-derived from time, so each ring stays where it was made while it expands and fades.
-    const CREST_PTS = 36;
-    const TH = Array.from({ length: CREST_PTS + 1 }, (_, i) => (i / CREST_PTS) * Math.PI * 2);
-    const COS = TH.map(Math.cos), SIN = TH.map(Math.sin);
-    const drawWake = (t: number, L: number, R: number, amp: number) => {
-      const LIFE = 2.8, SPEED = S * 0.09, CRESTS = 4, GAP = S * 0.024;
-      // One wavering crest: a ring whose radius is nudged by a few harmonics, so it reads as water, not a compass circle.
-      const crest = (q: XY, rad: number, a: number, seed: number, age: number) => {
-        c.globalAlpha = a;
-        c.beginPath();
-        for (let i = 0; i <= CREST_PTS; i++) {
-          const th = TH[i];
-          const w = 1 + 0.028 * Math.sin(3 * th + seed) + 0.018 * Math.sin(5 * th + seed * 2.1 + age * 1.6) + 0.01 * Math.sin(9 * th + seed * 3.7 - age * 2.3) + 0.006 * Math.sin(14 * th + seed * 5.3 + age * 3.1);
-          const x = q.x + COS[i] * rad * w, y = q.y + SIN[i] * rad * w;
-          if (i) c.lineTo(x, y); else c.moveTo(x, y);
-        }
-        c.stroke();
-      };
-      const rings = (period: number, u: number, strength: number, offset: number) => {
-        for (let k = 0; k < 2; k++) {
-          for (let j = Math.ceil((t - LIFE) / period); j * period <= t; j++) {
-            const te = j * period + offset, age = t - te;
-            if (age < 0 || age > LIFE) continue;
-            const q = pointAt(k, te, u, L, R, amp);
-            const f = age / LIFE, rad = 2 + age * SPEED;
-            // Fade each ring out before it reaches the panel edge, so it never ends in a hard line.
-            const edge = clamp01((S * 0.5 - (Math.hypot(q.x, q.y) + rad * 1.04)) / (S * 0.14));
-            const fade = Math.pow(1 - f, 1.4) * Math.min(1, age * 4) * strength * smooth(edge);
-            if (fade < 0.01) continue;
-            // A small packet of crests per emission: each is fainter, thinner and closer in than the last, and
-            // the spacing is slightly uneven, like a real wave train.
-            const seed = j * 1.7 + k * 5 + u;
-            let r = rad;
-            for (let n = 0; n < CRESTS; n++) {
-              c.lineWidth = LW * (1 - 0.17 * n);
-              if (r > 1) crest(q, r, 0.42 * fade * (1 - n * 0.24), seed, age);
-              r -= GAP * (0.7 + f) * (1 + 0.28 * Math.sin(seed * 2.9 + n * 2.3));
-            }
-          }
-        }
-      };
-      const LW = Math.max(0.5, S * 0.0042);
-      c.strokeStyle = rgba(ink);
-      rings(0.32, 0.02, 0.9, 0); // bow wave from the snout
-      rings(0.45, 1.0, 1.0, 0.1); // fluke strokes
-      c.globalAlpha = 1;
-    };
-
-    const draw = (t: number) => {
-      readTheme();
-      c.setTransform(dpr, 0, 0, dpr, 0, 0);
-      c.clearRect(0, 0, S, S);
-      c.translate(S / 2, S / 2);
-      const R = S * 0.275, L = S * 0.5, W = S * 0.058, amp = S * 0.03;
-      drawWake(t, L, R, amp);
-      // Rear orca first so the nearer one overlaps it where they cross paths.
-      drawOrca(1, t, L, R, W, amp);
-      drawOrca(0, t, L, R, W, amp);
-    };
-
-    if (reduced) { draw(2.2); return; }
-
-    // Run only while the logo is on screen and the tab is visible.
-    // Draws on every display frame, like the landing sketch. Motion comes from the frame's own timestamp, so
-    // the speed is the same at any refresh rate and it only looks smoother.
-    let raf = 0, onScreen = true;
+    // Run only while the logo is on screen and the tab is visible. Motion comes from the frame's own timestamp.
+    let raf = 0, onScreen = true, last = 0;
     const frame = (now: number) => {
       raf = 0;
-      if (!onScreen || document.hidden) return;
+      if (!onScreen || document.hidden) { last = 0; return; }
       raf = requestAnimationFrame(frame);
-      draw(now / 1000);
+      const dt = last ? Math.min(.033, Math.max(.001, (now - last) / 1000)) : .016;
+      last = now;
+      render(now / 1000, dt);
     };
     const wake = () => { if (!raf && onScreen && !document.hidden) raf = requestAnimationFrame(frame); };
     new IntersectionObserver((es) => { onScreen = es[es.length - 1].isIntersecting; wake(); }).observe(host);
     document.addEventListener('visibilitychange', wake);
-    draw(performance.now() / 1000);
+    // The logo is a different size in the phone top bar: rebuild at the new size if the layout changes.
+    new ResizeObserver(() => setup()).observe(host);
+    render(performance.now() / 1000, .016);
     wake();
   }
 

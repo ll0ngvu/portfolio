@@ -48,7 +48,8 @@ import IndexTable from '../components/IndexTable.astro';
   /* Large monitors only: sketch 28% shorter, plus 64px extra space above it; the text and index move up under the shorter sketch. */
   @media (min-width: 1800px) {
     .sketch { height: calc(0.72 * clamp(72px, calc(33.333vh - 122.2px), 392px)); }
-    .pad.sketchwrap { padding-top: calc(28px + 64px); }
+    .pad.sketchwrap { padding-top: calc(28px + 44px); }
+    .pad.list { margin-top: 15px; } /* visible gap from "Thanks for stopping by." to the index = sketch to "Greetings" (51px) */
   }
   .cap { display: flex; justify-content: space-between; padding-top: 4px; font-size: 12px; font-style: italic; }
   .intro { font-size: 14px; line-height: 1.6; }

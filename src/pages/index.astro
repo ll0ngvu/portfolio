@@ -47,12 +47,12 @@ import IndexTable from '../components/IndexTable.astro';
   @media (min-width: 1800px) {
     .sketch { height: calc(0.72 * clamp(72px, calc(33.333vh - 122.2px), 392px)); }
     .pad.sketchwrap { padding-top: calc(28px + 44px); }
-    .pad.intro { margin-top: -4px; } /* "Hi there." is the first visible line, so pull the text (and the index with it) up to keep sketch-to-text at 51px */
-    .pad.list { margin-top: 15px; } /* visible gap from "Thanks for stopping by." to the index = sketch to "Greetings" (51px) */
+    .pad.intro { margin-top: -5px; } /* "Hi there." is the first visible line, so pull the text (and the index with it) up to keep sketch-to-text at 51px */
+    .pad.list { margin-top: 13px; } /* visible gap from "Thanks for stopping by." to the index = sketch to "Greetings" (51px) */
   }
   .cap { display: flex; justify-content: space-between; padding-top: 4px; font-size: 12px; font-style: italic; }
   .intro { font-size: 14px; line-height: 1.6; }
-  .intro p { margin: 0; line-height: 2.1; text-wrap: balance; }
+  .intro p { margin: 0; line-height: 2.3; text-wrap: balance; }
   .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   /* MacBook Pro size and up: the "Here lives an inventory…" line is 748px wide so it stays on one line, a little wider than the sketch and index. Narrower screens wrap it inside the column. */
   @media (min-width: 1440px) { .intro .wide { width: 748px; text-wrap: nowrap; } }
@@ -64,8 +64,8 @@ import IndexTable from '../components/IndexTable.astro';
     .pad.sketchwrap { padding-top: 0; }
     .sketch { height: min(62vw, 300px); }
     .intro { font-size: 15px; }
-    .intro p { line-height: 1.8; }
-    .intro .body { display: flex; flex-direction: column; gap: 10px; }
+    .intro p { line-height: 2; }
+    .intro, .intro .body { display: flex; flex-direction: column; gap: 10px; }
     .pad.list { height: auto; min-height: 0; }
   }
 </style>

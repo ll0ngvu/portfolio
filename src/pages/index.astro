@@ -13,7 +13,7 @@ import IndexTable from '../components/IndexTable.astro';
       <p>Hi there, welcome.</p>
       <p>My name is <b>Long Vu</b>, and this is where my curiosity calls home.</p>
       <div class="body">
-        <p>Here lives an inventory of what were once fleeting thoughts that lingered long enough to catch the light.</p>
+        <p class="wide">Here lives an inventory of what were once fleeting thoughts that lingered long enough to catch the light.</p>
         <p>Some began as questions, others as something seen or heard.</p>
         <p>Take a look around, follow whatever catches your eye, and stay as long as you like.</p>
       </div>
@@ -54,6 +54,8 @@ import IndexTable from '../components/IndexTable.astro';
   .intro { font-size: 14px; line-height: 1.6; }
   .intro p { margin: 0; line-height: 2.1; text-wrap: balance; }
   .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  /* MacBook Pro size and up: the "Here lives an inventory…" line is 748px wide so it stays on one line, a little wider than the sketch and index. Narrower screens wrap it inside the column. */
+  @media (min-width: 1440px) { .intro .wide { width: 748px; text-wrap: nowrap; } }
   /* Tablets in landscape: give the index room (the page scrolls) instead of squeezing it to a couple of rows. */
   @media (pointer: coarse) and (min-width: 901px) { .pad.list { min-height: 340px; } }
   @media (max-width: 900px) { .home { height: auto; } .sketch { height: 142px; } .pad.list { height: 70vh; } }

@@ -4,6 +4,8 @@
 :root[data-theme='dark'] {
   --bg: #0e0e0e; --fg: #f2f2ee; --mute: #a6a6a0; --line: #2a2a28;
 }
+/* Side and rail widths follow the window, topping out at the MacBook Pro sizes (208px / 300px); the tree needs the full 208px. */
+:root { --side: 208px; --rail: clamp(284px, 21vw, 300px); }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body {
@@ -13,8 +15,8 @@ body {
 a { color: var(--fg); }
 button { font: inherit; color: inherit; cursor: pointer; }
 .meta { font-size: 13px; color: var(--mute); }
-.shell { display: grid; height: 100vh; overflow: hidden; grid-template-columns: 208px minmax(0, 1fr); }
-.shell.three { grid-template-columns: 208px minmax(0, 1fr) 300px; }
+.shell { display: grid; height: 100vh; height: 100dvh; overflow: hidden; grid-template-columns: var(--side) minmax(0, 1fr); }
+.shell.three { grid-template-columns: var(--side) minmax(0, 1fr) var(--rail); }
 .panel { overflow-y: auto; height: 100%; }
 .side {
   border-right: 1px solid var(--fg); padding: 28px 16px 18px; display: flex; flex-direction: column; gap: 22px;
@@ -25,14 +27,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* The logo and the directory tree sit at exactly the same spot on every page: no per-page offsets. */
 .side .tree { margin-top: 28px; }
 /* The logo is as wide as the whole panel, so it cancels the panel's side padding. */
-.logo-link { align-self: center; display: block; width: 199px; margin-inline: -16px; }
+.logo-link { align-self: center; display: block; width: calc(100% + 32px); margin-inline: -16px; }
 .rail { border-left: 1px solid var(--fg); padding: 24px 16px 40px; display: flex; flex-direction: column; overflow: hidden; }
-h1.page { font-size: 38px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; margin: 0 0 12px; }
+h1.page { font-size: clamp(28px, 4vw, 38px); font-weight: 600; letter-spacing: -0.03em; line-height: 1; margin: 0 0 12px; }
 .ph { background: var(--line); display: flex; align-items: center; justify-content: center; color: var(--mute); font-size: 13px; }
 
+html { -webkit-text-size-adjust: 100%; }
+img, svg, canvas { max-width: 100%; }
 @media (max-width: 900px) {
   .shell, .shell.three { display: block; height: auto; overflow: visible; }
   .panel { height: auto; overflow: visible; }
   .side { border-right: 0; border-bottom: 1px solid var(--fg); }
   .rail { border-left: 0; border-top: 1px solid var(--fg); height: 70vh; }
+  .side { padding-top: 20px; }
+}
+@media (max-width: 600px) {
+  body { font-size: 16px; }
 }

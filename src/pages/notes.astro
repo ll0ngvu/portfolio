@@ -11,6 +11,7 @@ import { notes } from '../data/projects';
   </div>
 </Base>
 <style>
-  .notes { padding: 28px 28px 24px; }
+  .notes { padding: clamp(16px, 2.5vw, 28px) clamp(16px, 2.5vw, 28px) 24px; }
   .note { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--line); font-size: 17px; }
+  @media (max-width: 600px) { .note { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
 </style>

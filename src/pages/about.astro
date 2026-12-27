@@ -12,9 +12,10 @@ import Base from '../layouts/Base.astro';
   </div>
 </Base>
 <style>
-  .about { padding: 28px; display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 24px 32px; }
+  .about { padding: clamp(16px, 2.5vw, 28px); display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 24px 32px; }
   .about h1 { grid-column: 1 / -1; margin: 0; }
   .text { display: flex; flex-direction: column; gap: 16px; font-size: 18px; }
   p { margin: 0; }
   .photo { aspect-ratio: 3 / 4; font-size: 12px; }
+  @media (max-width: 900px) { .about { padding: 20px 16px; grid-template-columns: minmax(0, 1fr); } .text { font-size: 17px; } .photo { max-width: 220px; } }
 </style>

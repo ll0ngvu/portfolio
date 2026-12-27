@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import '../styles/mobile.css';
 import { ClientRouter } from 'astro:transitions';
 import Logo from '../components/Logo.astro';
 import IndexTable from '../components/IndexTable.astro';
@@ -25,7 +26,7 @@ const pageTitle = title ? `${title} · ll0ngvu` : 'll0ngvu';
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{pageTitle}</title>
     <link rel="icon" type="image/svg+xml" href={`${base}/favicon.svg`} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -53,7 +54,9 @@ const pageTitle = title ? `${title} · ll0ngvu` : 'll0ngvu';
     <div class={`shell ${three ? 'three' : ''}`}>
       <aside class="panel side">
         <a href={`${base}/`} aria-label="Home" class="logo-link"><Logo /></a>
-        <nav class="tree" aria-label="Site">
+        <span class="brand" aria-hidden="true">ll0ngvu</span>
+        <button type="button" class="menu-btn" aria-expanded="false" aria-controls="site-tree" data-menu-btn>Menu</button>
+        <nav class="tree" id="site-tree" aria-label="Site">
           <div class="tr"><span class="meta">~/</span></div>
           {folders.map((f, fi) => {
             const lastF = fi === folders.length - 1;
@@ -98,8 +101,17 @@ const pageTitle = title ? `${title} · ll0ngvu` : 'll0ngvu';
     <script>
       // Runs on first load and after every client-side page swap.
       document.addEventListener('astro:page-load', () => {
-        // Light / dark toggle
         const root = document.documentElement;
+        // Phone menu: the tree opens under the top bar. A new page starts with it closed.
+        const menuBtn = document.querySelector<HTMLButtonElement>('[data-menu-btn]');
+        menuBtn?.addEventListener('click', () => {
+          const open = root.dataset.menu !== 'open';
+          if (open) root.dataset.menu = 'open'; else delete root.dataset.menu;
+          menuBtn.setAttribute('aria-expanded', String(open));
+          menuBtn.textContent = open ? 'Close' : 'Menu';
+        });
+
+        // Light / dark toggle
         const paint = () => {
           document.querySelectorAll<HTMLButtonElement>('[data-theme-set]').forEach((b) => {
             b.setAttribute('aria-pressed', String(b.dataset.themeSet === root.dataset.theme));

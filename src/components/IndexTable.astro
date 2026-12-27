@@ -49,5 +49,13 @@ const shown = limit ? projects.slice(0, limit) : projects;
   .row.item[aria-current='page'] .t { font-weight: 600; }
   .row.item[hidden] { display: none; }
   .end { border-top: 1px solid var(--line); }
+  /* Phone: the index is part of the page (no inner scroll), with comfortable tap targets. */
+  @media (max-width: 600px) {
+    .index-scroll { overflow: visible; }
+    .row.head { position: static; }
+    .index-head { padding-bottom: 2px; align-items: center; }
+    .filters button { padding: 12px 0; }
+    .wide .row.item, .compact .row.item { min-height: 48px; font-size: 16px; }
+  }
   .legend { flex: none; font-size: 12px; padding-top: 10px; }
 </style>

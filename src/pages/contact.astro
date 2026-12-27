@@ -9,7 +9,7 @@ import Base from '../layouts/Base.astro';
   </div>
 </Base>
 <style>
-  .contact { padding: 28px; display: flex; flex-direction: column; gap: 12px; }
-  .mail { font-size: 40px; font-weight: 500; letter-spacing: -0.02em; }
+  .contact { padding: clamp(16px, 2.5vw, 28px); display: flex; flex-direction: column; gap: 12px; }
+  .mail { font-size: clamp(22px, 6.5vw, 40px); overflow-wrap: anywhere; font-weight: 500; letter-spacing: -0.02em; }
   .more { font-size: 17px; }
 </style>

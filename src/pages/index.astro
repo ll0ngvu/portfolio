@@ -45,10 +45,10 @@ import IndexTable from '../components/IndexTable.astro';
   /* The "Greetings" line sits one third of the way down the window; 94.2px = top padding 44 + gap 24 + caption 26.2; the sketch is 28px shorter than that, its top edge lowered by 28px; the whole column then sits a further 20px lower (64px top padding) */
   .pad.sketchwrap { padding-top: 28px; } /* top edge 28px lower; bottom edge unchanged */
   .sketch { width: 100%; height: clamp(72px, calc(33.333vh - 122.2px), 392px); }
-  /* Large monitors only: sketch 20% shorter, plus 24px extra space above it; the text and index move up under the shorter sketch. */
+  /* Large monitors only: sketch 28% shorter, plus 64px extra space above it; the text and index move up under the shorter sketch. */
   @media (min-width: 1800px) {
-    .sketch { height: calc(0.8 * clamp(72px, calc(33.333vh - 122.2px), 392px)); }
-    .pad.sketchwrap { padding-top: calc(28px + 24px); }
+    .sketch { height: calc(0.72 * clamp(72px, calc(33.333vh - 122.2px), 392px)); }
+    .pad.sketchwrap { padding-top: calc(28px + 64px); }
   }
   .cap { display: flex; justify-content: space-between; padding-top: 4px; font-size: 12px; font-style: italic; }
   .intro { font-size: 14px; line-height: 1.6; }

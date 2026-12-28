@@ -187,6 +187,10 @@ const pageTitle = title ? `${title} · ll0ngvu` : 'll0ngvu';
       .tree .tr { display: flex; align-items: center; white-space: pre; min-height: 26px; }
       .tree .tr.gap { min-height: 26px; }
       .tree .pre { color: var(--mute); }
+      /* Clickable tree items invert on hover: a small solid block behind the label. */
+      .tree a:hover, .tree button:hover { background: var(--fg); color: var(--bg); box-shadow: 0 0 0 2px var(--fg); text-decoration: none; }
+      .tree button.dir:hover { color: var(--bg); }
+      .tree a:hover ~ *, .tree button:hover ~ * { color: var(--fg); }
       .tree button.dir { color: var(--mute); font-weight: 500; }
       .tree .more { color: var(--mute); display: none; }
       html[data-collapsed~='site'] .folder[data-folder='site'] > .tr:not(:first-child) { display: none; }

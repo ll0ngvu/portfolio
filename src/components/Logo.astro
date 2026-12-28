@@ -15,7 +15,7 @@
 <script>
   const ST = { cursor: 'curious' };
   const PAL = { dark: ['#f4f7fb', '#aab4c2', '#ff4a5e'], light: ['#2a2e35', '#5d6672', '#e0364b'] };
-  const PARAMS = [{ r: .1357, sy: 1.08, len: .414, M: 20, tent: 11, arms: 3, T: 4, wx: .1, wy: .025, cy: .37, bob: .03, lim: .14, wave: .4, spd: .42, turn: 1, ox: -.6, oy: -.4, sc: 1 }, { r: .115, sy: 1.08, len: .352, M: 18, tent: 9, arms: 3, T: 4.6, wx: .1, wy: .025, cy: .37, bob: .03, lim: .14, wave: .4, spd: .42, turn: 1, ox: .6, oy: .5, sc: .85 }];
+  const PARAMS = [{ r: .1493, sy: 1.08, len: .455, M: 20, tent: 11, arms: 3, T: 4, wx: .1, wy: .025, cy: .37, bob: .03, lim: .14, wave: .4, spd: .42, turn: 1, ox: -.6, oy: -.4, sc: 1 }, { r: .1265, sy: 1.08, len: .387, M: 18, tent: 9, arms: 3, T: 4.6, wx: .1, wy: .025, cy: .37, bob: .03, lim: .14, wave: .4, spd: .42, turn: 1, ox: .6, oy: .5, sc: .85 }];
   const host = document.querySelector<HTMLElement>('[data-jelly-logo]')!;
 
 const TAU=Math.PI*2, PI=Math.PI, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -73,7 +73,7 @@ function stepJelly(J,t,dt,card){
   J.ex+=(prox-J.ex)*Math.min(1,dt*1.5);
   J.glow*=Math.exp(-dt*.75);
   // a click near the logo: it flares up, the bell starts squeezing at once, and it bolts for the farthest point of its box
-  if(card.clickSeq&&card.clickSeq!==J.seenClick){J.seenClick=card.clickSeq;J.glow=1;J.bolt=t+3.6;J.boltDone=false;
+  if(J.pendClick){J.pendClick=false;J.glow=1;J.bolt=t+3.6;J.boltDone=false;
     const vinv=Math.acos(clamp(1-2*cf(J.ph),-1,1))/PI;J.ph=Math.floor(J.ph)+1+.28*vinv;J.pwNow=2;
     let best=null,bd=-1;for(const [cx,cy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const q={x:J.ecx+cx*J.bx*.95,y:J.ecy+cy*J.by*.95},d=Math.hypot(q.x-J.x,q.y-J.y);if(d>bd){bd=d;best=q}}
     J.boltTg=best}
@@ -178,6 +178,10 @@ function drawHalo(g,J,c,dark,amt,t){
   const r=J.r*2.4*(1+.06*J.c);g.globalAlpha=(dark?.8:.4)*amt*(1+J.ex*.4);
   g.drawImage(glowSprite(c),J.x-r,J.y-r*.8,r*2,r*2);g.globalAlpha=1}
 
+// Is the point (x,y) on this jellyfish itself (its bell or its tentacles), rather than anywhere in its box?
+function jellyHit(J,x,y){const r=J.r*1.25;if(Math.hypot(x-J.x,y-J.y)<r)return true;
+  for(const T of J.tent){for(let i=3;i<T.pts.length;i+=4){const p=T.pts[i];if(Math.hypot(x-p.x,y-p.y)<J.r*.55)return true}}
+  return false}
 function drawLantern(g,J,t,[c1,c2,c3],dark,lw){
   const metal=true,gl=dark?1:.55,bst=1+J.ex*.35+J.glow*.9;
   drawHalo(g,J,c2,dark,dark?1.25:2.4,t);
@@ -269,7 +273,16 @@ function drawLantern(g,J,t,[c1,c2,c3],dark,lw){
     }, { passive: true });
 
     // A click near the logo startles the jellyfish into a glowing bolt across the box (the click itself still works as usual).
-    addEventListener('pointerdown', () => { if (card.mouse.inside) card.clickSeq++; }, { passive: true });
+    // Only a click that lands on a jellyfish itself counts. It makes that jellyfish flare and bolt, and it never follows the home link
+    // (which would restart everything). A click elsewhere in the box behaves like the link always did.
+    const hit = (e: PointerEvent) => {
+      const r = canvas.getBoundingClientRect();
+      const x = ((e.clientX - r.left) * W) / r.width, y = ((e.clientY - r.top) * H) / r.height;
+      for (const J of Js) if (jellyHit(J, x, y)) return J;
+      return null;
+    };
+    addEventListener('click', (e) => { const J = hit(e as PointerEvent); if (J) { e.preventDefault(); J.pendClick = true; } }, true);
+    addEventListener('pointermove', (e) => { canvas.style.cursor = hit(e) ? 'pointer' : 'default'; }, { passive: true });
 
     const render = (t: number, dt: number) => {
       const dark = document.documentElement.dataset.theme === 'dark';

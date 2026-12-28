@@ -44,6 +44,8 @@ const pageTitle = title ? `${title} · ll0ngvu` : 'll0ngvu';
           var c = '';
           try { c = (JSON.parse(localStorage.getItem('tree-collapsed') || '[]') || []).join(' '); } catch (e) {}
           doc.documentElement.dataset.collapsed = c;
+          // Left panel hidden with the edge tab stays hidden from page to page.
+          if (localStorage.getItem('panel-hidden') === '1') doc.documentElement.dataset.panel = 'hidden'; else delete doc.documentElement.dataset.panel;
         }
         apply(document);
         document.addEventListener('astro:before-swap', function (e) { apply(e.newDocument); });
@@ -51,6 +53,7 @@ const pageTitle = title ? `${title} · ll0ngvu` : 'll0ngvu';
     </script>
   </head>
   <body transition:animate="none">
+    <button type="button" class="panel-tab" data-panel-tab title="Hide panel" aria-label="Hide panel"><span class="g-hide">&lt;</span><span class="g-show">&gt;</span></button>
     <div class={`shell ${three ? 'three' : ''}`}>
       <aside class="panel side">
         <div class="logo-link"><Logo /></div>
@@ -109,6 +112,20 @@ const pageTitle = title ? `${title} · ll0ngvu` : 'll0ngvu';
           if (open) root.dataset.menu = 'open'; else delete root.dataset.menu;
           menuBtn.setAttribute('aria-expanded', String(open));
           menuBtn.textContent = open ? 'Close' : 'Menu';
+        });
+
+        // Left panel tab: hides the whole panel, the content widens, the tab moves to the left edge.
+        const tab = document.querySelector<HTMLButtonElement>('[data-panel-tab]');
+        const paintTab = () => {
+          const hidden = root.dataset.panel === 'hidden';
+          const label = hidden ? 'Show panel' : 'Hide panel';
+          tab?.setAttribute('title', label); tab?.setAttribute('aria-label', label);
+        };
+        paintTab();
+        tab?.addEventListener('click', () => {
+          if (root.dataset.panel === 'hidden') { delete root.dataset.panel; localStorage.removeItem('panel-hidden'); }
+          else { root.dataset.panel = 'hidden'; localStorage.setItem('panel-hidden', '1'); }
+          paintTab();
         });
 
         // Light / dark toggle

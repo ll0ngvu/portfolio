@@ -15,7 +15,7 @@
 <script>
   const ST = { cursor: 'curious' };
   const PAL = { dark: ['#f4f7fb', '#aab4c2', '#ff4a5e'], light: ['#4a0a3a', '#10163f', '#ff7fc0'] };
-  const PARAMS = [{ r: .1493, sy: 1.08, len: .455, M: 20, tent: 11, arms: 3, T: 5.4, wx: .1, wy: .025, cy: .37, bob: .03, lim: .14, wave: .4, spd: .30, turn: 1, ox: -.6, oy: -.4, sc: 1 }, { r: .1265, sy: 1.08, len: .387, M: 18, tent: 9, arms: 3, T: 6, wx: .1, wy: .025, cy: .37, bob: .03, lim: .14, wave: .4, spd: .30, turn: 1, ox: .6, oy: .5, sc: .85 }];
+  const PARAMS = [{ r: .1493, sy: 1.08, len: .455, M: 20, tent: 11, arms: 3, T: 5.4, wx: .1, wy: .025, cy: .37, bob: .03, lim: .14, wave: .4, spd: .30, turn: 1, ox: -.6, oy: -.4, sc: 1 }, { r: .1493, sy: 1.08, len: .455, M: 20, tent: 11, arms: 3, T: 6, wx: .1, wy: .025, cy: .37, bob: .03, lim: .14, wave: .4, spd: .30, turn: 1, ox: .6, oy: .5, sc: 1 }];
   const host = document.querySelector<HTMLElement>('[data-jelly-logo]')!;
 
 const TAU=Math.PI*2, PI=Math.PI, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -50,7 +50,7 @@ function makeJelly(S,o,k,W0,H0){
     rx:0,ry:0,sag:0,cs:1,sn:0,sx:o.sx||1,sy:o.sy||1,rings:[],sparks:[],lastF:0,motes:[],wp:null,wpT:0,hd:-Math.PI/2,sp:0,sf:0,pw:1,skew:0,skewT:0,mode:null};
   // the invisible box it swims in, from the size of the canvas (the unit S sets how big the jellyfish is)
   J.W=W0||S;J.H=H0||S;const padT=.2*S,padB=o.len*S+.07*S;
-  J.bx=Math.max(S*.08,(J.W-2*.3*S)/2);J.by=Math.max(S*.08,(J.H-padT-padB)/2);J.ecx=J.W/2;J.ecy=padT+J.by;J.x=J.ecx;J.y=J.ecy;J.esc=0;J.escCool=0;J.bias=0;J.turnDir=rnd()<.5?-1:1;J.glow=0;J.seenClick=0;J.bolt=0;J.st='in';J.stNext=-1;J.z=0;J.zt=0;J.fade=1;
+  J.bx=Math.max(S*.08,(J.W-2*.3*S)/2);J.by=Math.max(S*.08,(J.H-padT-padB)/2);J.ecx=J.W/2;J.ecy=padT+J.by;J.x=J.ecx;J.y=J.ecy;J.esc=0;J.escCool=0;J.bias=0;J.turnDir=rnd()<.5?-1:1;J.glow=0;J.seenClick=0;J.bolt=0;J.z=0;J.zt=0;
   J.x=J.ecx+(o.ox||0)*J.bx;J.y=J.ecy+(o.oy||0)*J.by;
   J.lastF=Math.floor(J.ph-.1);
   for(let i=0;i<(o.motes||0);i++)J.motes.push({x:rnd()*S,y:rnd()*S,ix:0,iy:0,vy:-(.008+rnd()*.018)*S,ph:rnd()*TAU,s:.6+rnd()*.8});
@@ -68,14 +68,13 @@ const domePt=(J,a,k)=>{const ca=Math.cos(a),w=Math.pow(Math.abs(ca),2.2),w3=Math
 const lipY=(J,x)=>J.sag*(1-(x/J.rxm)*(x/J.rxm))+J.ry*.55*J.cr+J.skew*J.ry*.2*x/J.rx;
 
 function stepJelly(J,t,dt,card){
-  const S=J.S,o=J.o,m=card.mouse,mi=m.inside&&(J.st==='in'||J.st==='entering');
+  const S=J.S,o=J.o,m=card.mouse,mi=m.inside;
   // pulse: quick squeeze, long gentle release
   let prox=0;
   if(mi&&ST.cursor!=='none')prox=clamp(1-Math.hypot(m.x-J.x,m.y-J.y)/(S*.55),0,1);
   J.ex+=(prox-J.ex)*Math.min(1,dt*1.5);
   J.glow*=Math.exp(-dt*.75);
   // a click near the logo: it flares up, the bell starts squeezing at once, and it bolts for the farthest point of its box
-  if(J.pendClick&&J.st!=='in')J.pendClick=false;
   if(J.pendClick){J.pendClick=false;J.glow=1;J.bolt=t+3.6;J.boltDone=false;
     const vinv=Math.acos(clamp(1-2*cf(J.ph),-1,1))/PI;J.ph=Math.floor(J.ph)+1+.28*vinv;J.pwNow=2;
     let best=null,bd=-1;for(const [cx,cy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const q={x:J.ecx+cx*J.bx*.95,y:J.ecy+cy*J.by*.95},d=Math.hypot(q.x-J.x,q.y-J.y);if(d>bd){bd=d;best=q}}
@@ -103,22 +102,13 @@ function stepJelly(J,t,dt,card){
   const mt=J.mate,sep=S*.62;
   // pick a far spot to swim to, preferring spots far from the other jellyfish and from where it is heading, so the two share the box
   const far=()=>{let best=null,bd=-1e9;for(let i=0;i<6;i++){const p={x:ecx+(rnd()*2-1)*bx*.92,y:ecy+(rnd()*2-1)*by*.92};let d=Math.hypot(p.x-J.x,(p.y-J.y)*1.6);
-    if(mt&&mt.st==='in'){const q=mt.wp||mt;d=d*.6+Math.hypot(p.x-q.x,(p.y-q.y)*1.6)*1.0+Math.hypot(p.x-mt.x,(p.y-mt.y)*1.6)*.6;if(Math.hypot(p.x-q.x,p.y-q.y)<sep)d-=S*3}
+    if(mt){const q=mt.wp||mt;d=d*.6+Math.hypot(p.x-q.x,(p.y-q.y)*1.6)*1.0+Math.hypot(p.x-mt.x,(p.y-mt.y)*1.6)*.6;if(Math.hypot(p.x-q.x,p.y-q.y)<sep)d-=S*3}
     if(d>bd){bd=d;best=p}}return best};
   // if its goal drifts too near the other one's goal, choose again
-  if(mt&&mt.st==='in'&&mt.wp&&J.wp&&t>(J.reT||0)&&Math.hypot(J.wp.x-mt.wp.x,J.wp.y-mt.wp.y)<sep){J.wp=far();J.reT=t+1.5}
-  // It does not live in a cage: now and then it swims out of view past an edge and comes back later from somewhere else.
-  const Mg=(o.len*S+J.r)*1.1,beyond=sd=>sd===0?{x:-Mg*1.05,y:ecy+(rnd()*2-1)*by}:sd===1?{x:J.W+Mg*1.05,y:ecy+(rnd()*2-1)*by}:sd===2?{x:ecx+(rnd()*2-1)*bx,y:-Mg*1.05}:{x:ecx+(rnd()*2-1)*bx,y:J.H+Mg*1.05};
-  const ovr=Math.max(0,-J.x,J.x-J.W,-J.y,J.y-J.H);
-  if(J.stNext<0)J.stNext=t+(J.k===2?14:0)+22+rnd()*26;
-  if(J.st==='in'&&t>J.stNext&&(!mt||mt.st==='in')&&t>J.bolt+1){J.side=Math.floor(rnd()*4);J.lv=beyond(J.side);J.st='leaving';J.leaveT=t;J.zt=rnd()<.5?.6+rnd()*.3:J.zt}
-  else if(J.st==='leaving'&&(ovr>Mg*.9||t-J.leaveT>24)){J.st='out';J.outT=t;let s2=Math.floor(rnd()*3);if(s2>=J.side)s2++;J.lv=beyond(s2);J.stNext=t+6+rnd()*9}
-  else if(J.st==='out'&&t>J.stNext&&(Math.hypot(J.lv.x-J.x,J.lv.y-J.y)<S*.4||t>J.stNext+12)){J.st='entering';J.wp=far();J.wpT=t+18}
-  else if(J.st==='entering'&&out(J.x,J.y)<1.1){J.st='in';J.stNext=t+22+rnd()*28}
-  if(!J.wp||Math.hypot(J.wp.x-J.x,J.wp.y-J.y)<S*.07||t>J.wpT){J.wp=far();J.wpT=t+16;if(J.st==='in')J.zt=rnd()<.45?.55+rnd()*.45:rnd()*.3;
-    if(!J.mode){if(J.spinCool<=0&&rnd()<.15&&J.st==='in'){J.mode='spin';J.mStart=J.ph;J.mLen=1.3;J.spinCool=8}else J.spinCool--}}
+  if(mt&&mt.wp&&J.wp&&t>(J.reT||0)&&Math.hypot(J.wp.x-mt.wp.x,J.wp.y-mt.wp.y)<sep){J.wp=far();J.reT=t+1.5}
+  if(!J.wp||Math.hypot(J.wp.x-J.x,J.wp.y-J.y)<S*.07||t>J.wpT){J.wp=far();J.wpT=t+16;J.zt=rnd()<.45?.55+rnd()*.45:rnd()*.3;
+    if(!J.mode){if(J.spinCool<=0&&rnd()<.15){J.mode='spin';J.mStart=J.ph;J.mLen=1.3;J.spinCool=8}else J.spinCool--}}
   let tg=J.wp;
-  if(J.st==='leaving'||J.st==='out')tg=J.lv;
   const boxed=(px,py)=>({x:clamp(px,ecx-bx,ecx+bx),y:clamp(py,ecy-by,ecy+by)});
   if(mi&&(ST.cursor==='curious'||ST.cursor==='shy')){let px=m.x,py=m.y;if(ST.cursor==='shy'){px=2*ecx-m.x;py=2*ecy-m.y}tg=boxed(px+(J.k===2?.22:-.22)*S,py)}
   // companion: it swims over and then circles the pointer at a respectful distance
@@ -132,11 +122,11 @@ function stepJelly(J,t,dt,card){
   const sf=((J.ph%1)+1)%1;
   const chase=mi&&(ST.cursor==='curious'||ST.cursor==='companion'||ST.cursor==='shy');
   if(J.sf>sf+.5){J.bias=(rnd()<.5?-1:1)*(.12+rnd()*.38);J.turnDir=rnd()<.5?-1:1}
-  if(J.pwNow){J.pw=J.pwNow;J.pwNow=0}else if(J.sf>sf+.5)J.pw=fleeing?1.7:chase?clamp(.3+Math.hypot(tg.x-J.x,tg.y-J.y)/(S*.5),.3,1.4)*(.9+.2*rnd()):J.st!=='in'?.95+rnd()*.3:(rnd()<.22?.08+rnd()*.15:.5+rnd()*.95);J.sf=sf;   // near a pointer it takes short strokes, so it does not shoot past                       // a new stroke: short and gentle, or long and strong
+  if(J.pwNow){J.pw=J.pwNow;J.pwNow=0}else if(J.sf>sf+.5)J.pw=fleeing?1.7:chase?clamp(.3+Math.hypot(tg.x-J.x,tg.y-J.y)/(S*.5),.3,1.4)*(.9+.2*rnd()):(rnd()<.22?.08+rnd()*.15:.5+rnd()*.95);J.sf=sf;   // near a pointer it takes short strokes, so it does not shoot past                       // a new stroke: short and gentle, or long and strong
   const dd=out(J.x,J.y);
   // keep apart: past a comfortable distance the two nudge away from each other (a gentle push, so it still looks like swimming)
-  if(mt&&mt.fade>.3&&J.fade>.3){const ex=J.x-mt.x,ey=(J.y-mt.y),dm=Math.hypot(ex,ey)||1,lim=(chase?.45:.7)*S*Math.max(.35,1-1.3*Math.abs(J.z-mt.z));
-    if(dm<lim){const f=(1-dm/lim);J.vx+=ex/dm*f*S*1.6*dt;J.vy+=ey/dm*f*S*1.1*dt;if(J.st==='in'&&!chase&&!fleeing&&f>.25)tg=boxed(J.x+ex/dm*S,J.y+ey/dm*S*.8)}}
+  if(mt){const ex=J.x-mt.x,ey=(J.y-mt.y),dm=Math.hypot(ex,ey)||1,lim=(chase?.45:.7)*S*Math.max(.35,1-1.3*Math.abs(J.z-mt.z));
+    if(dm<lim){const f=(1-dm/lim);J.vx+=ex/dm*f*S*1.6*dt;J.vy+=ey/dm*f*S*1.1*dt;if(!chase&&!fleeing&&f>.25)tg=boxed(J.x+ex/dm*S,J.y+ey/dm*S*.8)}}
   let dh=angDiff(Math.atan2(tg.y-J.y,tg.x-J.x)+(chase||fleeing?0:J.bias),J.hd);
   if(Math.abs(dh)>2.4)dh=Math.abs(dh)*J.turnDir;   // a target behind it: turn left or right at random
   if(J.mode==='spin'){const p=(J.ph-J.mStart)/J.mLen;
@@ -149,11 +139,10 @@ function stepJelly(J,t,dt,card){
   const sq=(sf<.3?Math.pow(Math.sin(PI*sf/.3),1.2):0)+((sf>=.3&&sf<.55)?.35*Math.sin(PI*(sf-.3)/.25):0);  // main jet, then the push from the recoil
   const A=S*o.spd*sq*J.pw*(J.mode==='spin'?.4:1)*(1-.3*J.z);
   J.vx+=Math.cos(J.hd)*A*dt;J.vy+=Math.sin(J.hd)*A*dt+S*.016*dt;
-  if(J.st==='in'&&dd>1.12){const k=(dd-1.12)*6;J.vx+=(ecx-J.x)*k*dt;J.vy+=(ecy-J.y)*k*dt}
+  if(dd>1.12){const k=(dd-1.12)*6;J.vx+=(ecx-J.x)*k*dt;J.vy+=(ecy-J.y)*k*dt}
   const drg=Math.exp(-dt*.75);J.vx*=drg;J.vy*=drg;
   J.x+=J.vx*dt;J.y+=J.vy*dt;
   J.z+=(J.zt-J.z)*(1-Math.exp(-dt*.18));
-  J.fade=1-clamp(Math.max(0,-J.x,J.x-J.W,-J.y,J.y-J.H)/(Mg*.85),0,1);
   // water current from the cursor's own movement
   let cux=0,cuy=0;
   if(mi&&(ST.cursor==='currents'||ST.cursor==='curious')){const f=ST.cursor==='currents'?1:.5;
@@ -202,15 +191,13 @@ function drawHalo(g,J,c,dark,amt,t){
   g.drawImage(glowSprite(c),J.x-r,J.y-r*.8,r*2,r*2);g.globalAlpha=1}
 
 // Is the point (x,y) on this jellyfish itself (its bell or its tentacles), rather than anywhere in its box?
-function jellyHit(J,x,y){if(J.fade<.5||J.st!=='in')return false;const r=J.r*1.25;if(Math.hypot(x-J.x,y-J.y)<r)return true;
+function jellyHit(J,x,y){const r=J.r*1.25;if(Math.hypot(x-J.x,y-J.y)<r)return true;
   for(const T of J.tent){for(let i=3;i<T.pts.length;i+=4){const p=T.pts[i];if(Math.hypot(x-p.x,y-p.y)<J.r*.55)return true}}
   return false}
 function drawLantern(g,J,t,pal,dark,lw){
-  if(J.fade<=.01)return;
-  const k=1-.38*J.z;FA=J.fade*(1-.5*J.z);
-  g.save();g.translate(J.x,J.y);g.scale(k,k);g.translate(-J.x,-J.y);   // farther away: smaller and dimmer
+  FA=1-.5*J.z;   // farther away: dimmer (the size stays the same)
   drawLantern0(g,J,t,pal,dark,lw);
-  g.restore();FA=1}
+  FA=1}
 function drawLantern0(g,J,t,[c1,c2,c3],dark,lw){
   const metal=true,gl=dark?1:.55,bst=1+J.ex*.35+J.glow*.9;
   drawHalo(g,J,c2,dark,dark?1.25:2.4,t);

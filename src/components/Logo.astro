@@ -15,7 +15,7 @@
   .logo :global(canvas) { display: block; width: 100%; height: 100%; }
 </style>
 <script>
-  const ST = { cursor: 'curious' };
+  const ST = { cursor: 'curious', flare: 'pink' };
   const PAL = { dark: ['#f4f7fb', '#aab4c2', '#ff4a5e'], light: ['#4a0a3a', '#10163f', '#ff7fc0'] };
   const PARAMS = [{ r: .237, sy: 1.08, len: .721, M: 20, tent: 11, arms: 3, T: 5.4, wx: .1, wy: .025, cy: .37, bob: .03, lim: .14, wave: .4, spd: .24, turn: 1, ox: 0, oy: 0, sc: 1 }];
   const host = document.querySelector<HTMLElement>('[data-jelly-logo]')!;
@@ -203,15 +203,37 @@ function drawHalo(g,J,c,dark,amt,t){
 function jellyHit(J,x,y){const r=J.r*1.25;if(Math.hypot(x-J.x,y-J.y)<r)return true;
   for(const T of J.tent){for(let i=3;i<T.pts.length;i+=4){const p=T.pts[i];if(Math.hypot(x-p.x,y-p.y)<J.r*.55)return true}}
   return false}
+function flareSprite(h){const k='f'+h;if(sprites[k])return sprites[k];
+  const s=128,cv=document.createElement('canvas');cv.width=cv.height=s;const g=cv.getContext('2d');
+  const gr=g.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);
+  gr.addColorStop(0,rgb0(h,1));gr.addColorStop(.3,rgb0(h,.6));gr.addColorStop(.65,rgb0(h,.18));gr.addColorStop(1,rgb0(h,0));
+  g.fillStyle=gr;g.fillRect(0,0,s,s);return sprites[k]=cv}
+const hslHex=(h,s,l)=>{h=((h%360)+360)%360/360;const a=s*Math.min(l,1-l),f=n=>{const k=(n+h*12)%12;return l-a*Math.max(-1,Math.min(k-3,9-k,1))};return '#'+[f(0),f(8),f(4)].map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('')};
+const mixHex=(a,b,u)=>{const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const x=p(a),y=p(b);return '#'+x.map((v,i)=>Math.round(v+(y[i]-v)*u).toString(16).padStart(2,'0')).join('')};
+// The flash when you click it: a bloom of colour that fades over a few seconds (light mode; dark mode keeps its white bloom).
+const FLARES={pink:['#ff5fae','#ff9fcf'],magenta:['#e0309a','#ff7fc0'],gold:['#f2b632','#ffe08a'],aqua:['#2fc4b8','#9ff0e6'],violet:['#7a3cff','#c4a2ff'],ring:['#ff5fae','#ff9fcf'],ink:null,iris:null,surge:['#ff5fae','#ff9fcf']};
+function drawFlare(g,J,dark,pal,mode){
+  const k=J.glow,a=1-k,cx=J.x,cy=J.y-J.r*.15,
+    ed=Math.max(J.r*1.6,Math.min(J.W-cx,J.H-cy)),   // the flare stays inside the right and bottom edges of its box, so it is never sliced off (the top and left are the window's own edge)
+    bloom=(col,rr,al)=>{rr=Math.min(rr,ed);g.globalAlpha=clamp(al,0,1)*FA;g.drawImage(flareSprite(col),cx-rr,cy-rr,rr*2,rr*2);g.globalAlpha=1};
+  if(dark){const r=J.r*(2.4+1.6*k);g.globalAlpha=Math.min(1,k*.85)*FA*J.hf;g.drawImage(glowSprite(pal[0]),J.x-r,J.y-r*.8,r*2,r*2);g.globalAlpha=1;return}
+  let c=FLARES[mode];
+  if(mode==='iris'){const h=335-a*140;c=[hslHex(h,.9,.58),hslHex(h+45,.95,.7)]}
+  if(mode==='ink')c=[pal[1],pal[2]];
+  bloom(c[0],J.r*(mode==='ring'?2.2:2.3+1.7*k),k*.95);
+  bloom(c[1],J.r*1.6,k*.8);
+  if(mode==='ring'){g.strokeStyle=rgba(c[0],1);for(const o of [0,.2]){const aa=clamp(a-o,0,1);if(aa<=0||aa>=1)continue;const f=1-aa;const rr=J.r*(1.3+2.6*aa);g.globalAlpha=Math.min(1,.9*f)*FA*clamp((ed-rr)/(ed*.25),0,1);g.lineWidth=1+2*f;g.beginPath();g.arc(cx,cy,rr,0,TAU);g.stroke();g.globalAlpha=1}}
+}
 function drawLantern(g,J,t,pal,dark,lw){
   {const e=clamp(Math.min(J.W-J.x,J.H-J.y)/(J.r*2.6),0,1);J.hf=e*e*(3-2*e)}   // glow dims smoothly toward the right and bottom edge instead of being cut off
   FA=1-.5*J.z;   // farther away: dimmer (the size stays the same)
+  if(!dark&&J.glow>.01&&(J.flareMode||ST.flare)==='surge'){const u=Math.min(1,J.glow*1.3);pal=[mixHex(pal[0],'#e0309a',u),mixHex(pal[1],'#8a4dff',u),pal[2]]}
   drawLantern0(g,J,t,pal,dark,lw);
   FA=1}
 function drawLantern0(g,J,t,[c1,c2,c3],dark,lw){
   const metal=true,gl=dark?1:.55,bst=1+J.ex*.35+J.glow*.9;
   drawHalo(g,J,c2,dark,dark?1.25:2.4,t);
-  if(J.glow>.01){const r=J.r*(2.4+1.6*J.glow);g.globalAlpha=Math.min(1,J.glow*(dark?.85:.6))*FA*J.hf;g.drawImage(glowSprite(dark?c1:c2),J.x-r,J.y-r*.8,r*2,r*2);g.globalAlpha=1}   // the click flare
+  if(J.glow>.01)drawFlare(g,J,dark,[c1,c2,c3],J.flareMode||ST.flare||'pink');   // the click flare
   g.lineCap='round';g.lineJoin='round';
   const d1=dotSprite(c1),d3=dotSprite(c3),put=(sp,x,y,s,a)=>{g.globalAlpha=Math.min(1,a)*FA;g.drawImage(sp,x-s,y-s,s*2,s*2);g.globalAlpha=1};
   for(const T of J.arms){g.fillStyle=rgba(metal?c2:c3,(metal?.13:.2)*bst);ribbon(g,T.pts,J.r*.11,.8);g.fill()}

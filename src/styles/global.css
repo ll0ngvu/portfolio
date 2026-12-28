@@ -47,3 +47,20 @@ img, svg, canvas { max-width: 100%; }
   body { font-size: 16px; }
 }
 
+
+/* Edge tab that hides / shows the left panel (desktop only). */
+.panel-tab { display: none; }
+@media (min-width: 901px) {
+  .panel-tab {
+    display: block; position: fixed; z-index: 20; top: calc(100vh - 52px); top: calc(100dvh - 52px); left: calc(var(--side) - 12px);
+    width: 24px; height: 32px; padding: 0; border: 1px solid var(--fg); background: var(--bg); color: var(--fg);
+    font: inherit; font-size: 14px; line-height: 1; text-align: center;
+  }
+  .panel-tab .g-show { display: none; }
+  html[data-panel='hidden'] .panel-tab { left: 0; }
+  html[data-panel='hidden'] .panel-tab .g-hide { display: none; }
+  html[data-panel='hidden'] .panel-tab .g-show { display: inline; }
+  html[data-panel='hidden'] .shell { grid-template-columns: minmax(0, 1fr); }
+  html[data-panel='hidden'] .shell.three { grid-template-columns: minmax(0, 1fr) var(--rail); }
+  html[data-panel='hidden'] .side { position: absolute; left: 0; top: 0; width: var(--side); visibility: hidden; pointer-events: none; }
+}

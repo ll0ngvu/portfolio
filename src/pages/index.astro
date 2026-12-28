@@ -47,12 +47,12 @@ import IndexTable from '../components/IndexTable.astro';
   @media (min-width: 1800px) {
     .sketch { height: calc(0.72 * clamp(72px, calc(33.333vh - 122.2px), 392px)); }
     .pad.sketchwrap { padding-top: calc(28px + 44px); }
-    .pad.intro { margin-top: 2px; } /* "Hi there." is the first visible line: sketch to text is 68px (measured on the text) */
-    .pad.list { margin-top: 20px; } /* visible gap from the last intro line to the index = sketch to first line (68px) */
+    .pad.intro { margin-top: 0; } /* "Hi there." is the first visible line: sketch to text is 68px (measured on the text) */
+    .pad.list { margin-top: 17px; } /* visible gap from the last intro line to the index = sketch to first line (68px) */
   }
   .cap { display: flex; justify-content: space-between; padding-top: 4px; font-size: 12px; font-style: italic; }
   .intro { font-size: 14px; line-height: 1.6; }
-  .intro p { margin: 0; line-height: 2.6; text-wrap: balance; }
+  .intro p { margin: 0; line-height: 2.9; text-wrap: balance; }
   .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   /* MacBook Pro size and up: the "Here lives an inventory…" line is 748px wide so it stays on one line, a little wider than the sketch and index. Narrower screens wrap it inside the column. */
   @media (min-width: 1440px) { .intro .wide { width: 748px; text-wrap: nowrap; } }
@@ -64,7 +64,7 @@ import IndexTable from '../components/IndexTable.astro';
     .pad.sketchwrap { padding-top: 0; }
     .sketch { height: min(62vw, 300px); }
     .intro { font-size: 15px; }
-    .intro p { line-height: 2.2; }
+    .intro p { line-height: 2.5; }
     .intro, .intro .body { display: flex; flex-direction: column; gap: 10px; }
     .pad.list { height: auto; min-height: 0; }
   }

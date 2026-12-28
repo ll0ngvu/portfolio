@@ -4,7 +4,7 @@
 // pirouette. Its core glows, lights ripple around the rim and beads of light slide down the tentacles.
 // Cost control: nothing runs until the page is idle, drawing stops while the logo is off-screen or the tab is hidden,
 // halos and dots are small gradient sprites drawn once and reused (no blur filters), and `transition:persist` keeps one
-// canvas alive across page swaps. Dark mode is silver with a red glow inside the bell; light mode is the inverse: dark grey.
+// canvas alive across page swaps. Dark mode is silver with a red glow inside the bell; light mode is the berry-black bell with midnight tentacles.
 ---
 <div class="logo" data-jelly-logo transition:persist="jelly-logo" role="img" aria-label="A glowing jellyfish swimming"></div>
 <style>
@@ -14,7 +14,7 @@
 </style>
 <script>
   const ST = { cursor: 'curious' };
-  const PAL = { dark: ['#f4f7fb', '#aab4c2', '#ff4a5e'], light: ['#2a2e35', '#5d6672', '#e0364b'] };
+  const PAL = { dark: ['#f4f7fb', '#aab4c2', '#ff4a5e'], light: ['#4a0a3a', '#10163f', '#ff7fc0'] };
   const PARAMS = [{ r: .1493, sy: 1.08, len: .455, M: 20, tent: 11, arms: 3, T: 4, wx: .1, wy: .025, cy: .37, bob: .03, lim: .14, wave: .4, spd: .42, turn: 1, ox: -.6, oy: -.4, sc: 1 }, { r: .1265, sy: 1.08, len: .387, M: 18, tent: 9, arms: 3, T: 4.6, wx: .1, wy: .025, cy: .37, bob: .03, lim: .14, wave: .4, spd: .42, turn: 1, ox: .6, oy: .5, sc: .85 }];
   const host = document.querySelector<HTMLElement>('[data-jelly-logo]')!;
 

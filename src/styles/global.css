@@ -52,7 +52,7 @@ img, svg, canvas { max-width: 100%; }
 .panel-tab { display: none; }
 @media (min-width: 901px) {
   .panel-tab {
-    display: block; position: fixed; z-index: 20; top: calc(100vh - 52px); top: calc(100dvh - 52px); left: calc(var(--side) - 13px);
+    display: block; position: fixed; z-index: 20; top: calc(100vh - 80px); top: calc(100dvh - 80px); left: calc(var(--side) - 13px);
     width: 24px; height: 32px; padding: 0; border: 1px solid var(--fg); background: var(--bg); color: var(--fg);
     font: inherit; font-size: 16px; line-height: 1; text-align: center; display: flex; align-items: center; justify-content: center;
   }
@@ -64,3 +64,5 @@ img, svg, canvas { max-width: 100%; }
   html[data-panel='hidden'] .shell.three { grid-template-columns: minmax(0, 1fr) var(--rail); }
   html[data-panel='hidden'] .side { position: absolute; left: 0; top: 0; width: var(--side); visibility: hidden; pointer-events: none; }
 }
+
+@media (min-width: 901px) { .panel-tab:hover { background: var(--fg); color: var(--bg); } }

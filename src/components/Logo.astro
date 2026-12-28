@@ -8,8 +8,8 @@
 ---
 <div class="logo" data-jelly-logo transition:persist="jelly-logo" role="img" aria-label="A glowing jellyfish swimming"></div>
 <style>
-  /* The jellyfish has a roomy swimming area: as wide as the panel and 220px tall (a small square in the phone top bar). */
-  .logo { width: 100%; height: 220px; margin: -4px auto -16px; contain: layout paint size; }
+  /* The jellyfish has a roomy swimming area: as wide as the panel and 185px tall (a small square in the phone top bar). */
+  .logo { width: 100%; height: 185px; margin: -4px auto -16px; contain: layout paint size; }
   .logo :global(canvas) { display: block; width: 100%; height: 100%; }
 </style>
 <script>
@@ -97,7 +97,13 @@ function stepJelly(J,t,dt,card){
   // Cross the invisible box in long and short strokes: aim for a far corner, steer gently while pulsing, and give every stroke its own strength.
   const ecx=J.ecx,ecy=J.ecy,bx=J.bx,by=J.by,UP=-PI/2;
   const out=(x,y)=>Math.max(Math.abs(x-ecx)/bx,Math.abs(y-ecy)/by);
-  const far=()=>{let best=null,bd=-1;for(let i=0;i<4;i++){const p={x:ecx+(rnd()*2-1)*bx*.92,y:ecy+(rnd()*2-1)*by*.92},d=Math.hypot(p.x-J.x,(p.y-J.y)*1.6);if(d>bd){bd=d;best=p}}return best};
+  const mt=J.mate,sep=S*.62;
+  // pick a far spot to swim to, preferring spots far from the other jellyfish and from where it is heading, so the two share the box
+  const far=()=>{let best=null,bd=-1e9;for(let i=0;i<6;i++){const p={x:ecx+(rnd()*2-1)*bx*.92,y:ecy+(rnd()*2-1)*by*.92};let d=Math.hypot(p.x-J.x,(p.y-J.y)*1.6);
+    if(mt){const q=mt.wp||mt;d=d*.6+Math.hypot(p.x-q.x,(p.y-q.y)*1.6)*1.0+Math.hypot(p.x-mt.x,(p.y-mt.y)*1.6)*.6;if(Math.hypot(p.x-q.x,p.y-q.y)<sep)d-=S*3}
+    if(d>bd){bd=d;best=p}}return best};
+  // if its goal drifts too near the other one's goal, choose again
+  if(mt&&mt.wp&&J.wp&&t>(J.reT||0)&&Math.hypot(J.wp.x-mt.wp.x,J.wp.y-mt.wp.y)<sep){J.wp=far();J.reT=t+1.5}
   if(!J.wp||Math.hypot(J.wp.x-J.x,J.wp.y-J.y)<S*.07||t>J.wpT){J.wp=far();J.wpT=t+16;
     if(!J.mode){if(J.spinCool<=0&&rnd()<.4){J.mode='spin';J.mStart=J.ph;J.mLen=1.3;J.spinCool=3}else J.spinCool--}}
   let tg=J.wp;
@@ -116,6 +122,9 @@ function stepJelly(J,t,dt,card){
   if(J.sf>sf+.5){J.bias=(rnd()<.5?-1:1)*(.12+rnd()*.38);J.turnDir=rnd()<.5?-1:1}
   if(J.pwNow){J.pw=J.pwNow;J.pwNow=0}else if(J.sf>sf+.5)J.pw=fleeing?1.7:chase?clamp(.3+Math.hypot(tg.x-J.x,tg.y-J.y)/(S*.5),.3,1.4)*(.9+.2*rnd()):.55+rnd()*1.0;J.sf=sf;   // near a pointer it takes short strokes, so it does not shoot past                       // a new stroke: short and gentle, or long and strong
   const dd=out(J.x,J.y);
+  // keep apart: past a comfortable distance the two nudge away from each other (a gentle push, so it still looks like swimming)
+  if(mt){const ex=J.x-mt.x,ey=(J.y-mt.y),dm=Math.hypot(ex,ey)||1,lim=(chase?.45:.7)*S;
+    if(dm<lim){const f=(1-dm/lim);J.vx+=ex/dm*f*S*1.6*dt;J.vy+=ey/dm*f*S*1.1*dt;if(!chase&&!fleeing&&f>.25)tg=boxed(J.x+ex/dm*S,J.y+ey/dm*S*.8)}}
   let dh=angDiff(Math.atan2(tg.y-J.y,tg.x-J.x)+(chase||fleeing?0:J.bias),J.hd);
   if(Math.abs(dh)>2.4)dh=Math.abs(dh)*J.turnDir;   // a target behind it: turn left or right at random
   if(J.mode==='spin'){const p=(J.ph-J.mStart)/J.mLen;
@@ -257,11 +266,12 @@ function drawLantern(g,J,t,[c1,c2,c3],dark,lw){
     const card: any = { mouse: { x: 0, y: 0, inside: false }, mv: { x: 0, y: 0 }, pm: { x: 0, y: 0 }, clickSeq: 0 };
     let W = 0, H = 0, S = 150, Js: any[] = [];
     const setup = () => {
-      const w = Math.round(host.clientWidth) || 199, h = Math.round(host.clientHeight) || 220;
+      const w = Math.round(host.clientWidth) || 199, h = Math.round(host.clientHeight) || 185;
       if (w === W && h === H) return;
       W = w; H = h; S = W < 100 ? W : 150; // the jellyfish is sized by S: full size in the sidebar, scaled down in the phone bar
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
       Js = PARAMS.map((p: any, i: number) => makeJelly(S, p, i + 1, W, H));
+      if (Js.length === 2) { Js[0].mate = Js[1]; Js[1].mate = Js[0]; }
     };
     setup();
 

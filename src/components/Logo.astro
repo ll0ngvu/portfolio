@@ -15,7 +15,7 @@
   .logo :global(canvas) { display: block; width: 100%; height: 100%; }
 </style>
 <script>
-  const ST = { cursor: 'curious', flare: 'pink' };
+  const ST = { cursor: 'curious', flare: 'stretch' };
   const PAL = { dark: ['#f4f7fb', '#aab4c2', '#ff4a5e'], light: ['#4a0a3a', '#10163f', '#ff7fc0'] };
   const PARAMS = [{ r: .237, sy: 1.08, len: .721, M: 20, tent: 11, arms: 3, T: 5.4, wx: .1, wy: .025, cy: .37, bob: .03, lim: .14, wave: .4, spd: .24, turn: 1, ox: 0, oy: 0, sc: 1 }];
   const host = document.querySelector<HTMLElement>('[data-jelly-logo]')!;
@@ -75,9 +75,13 @@ function stepJelly(J,t,dt,card){
   let prox=0;
   if(mi&&ST.cursor!=='none')prox=clamp(1-Math.hypot(m.x-J.x,m.y-J.y)/(S*.55),0,1);
   J.ex+=(prox-J.ex)*Math.min(1,dt*1.5);
-  J.glow*=Math.exp(-dt*.5);
+  J.tNow=t;J.glow*=Math.exp(-dt*.5);
   // a click on a jellyfish only makes it glow; it does not change how it moves
-  if(J.pendClick){J.pendClick=false;J.glow=1}
+  if(J.pendClick){J.pendClick=false;
+    // each click adds its own glow on top of the last (up to four at once, and never closer than a third of a second apart) instead of restarting it
+    if(!J.flares)J.flares=[];
+    if(t-(J.lastFlare||-9)>.35&&J.flares.length<4){J.flares.push(t);J.lastFlare=t;J.glow=Math.min(1,J.glow+.55)}else J.glow=Math.min(1,J.glow+.12)}
+  if(J.flares)J.flares=J.flares.filter(f=>t-f<6);
   J.ph+=dt/o.T*(1+.3*J.ex);
   const fl=Math.floor(J.ph-.1);
   if(fl!==J.lastF){J.lastF=fl;
@@ -212,7 +216,26 @@ const hslHex=(h,s,l)=>{h=((h%360)+360)%360/360;const a=s*Math.min(l,1-l),f=n=>{c
 const mixHex=(a,b,u)=>{const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const x=p(a),y=p(b);return '#'+x.map((v,i)=>Math.round(v+(y[i]-v)*u).toString(16).padStart(2,'0')).join('')};
 // The flash when you click it: a bloom of colour that fades over a few seconds (light mode; dark mode keeps its white bloom).
 const FLARES={pink:['#ff5fae','#ff9fcf'],magenta:['#e0309a','#ff7fc0'],gold:['#f2b632','#ffe08a'],aqua:['#2fc4b8','#9ff0e6'],violet:['#7a3cff','#c4a2ff'],ring:['#ff5fae','#ff9fcf'],ink:null,iris:null,surge:['#ff5fae','#ff9fcf']};
+// ---- click flares that GROW outward from the jellyfish into a circle (age = seconds since the click) ----
+const LIGHT_FLARE={cols:['#555a6e','#8a8fa3'],k:.4};   // light mode: a soft grey haze
+const GROW=['expand','slow','wave','stretch','stage','ripples'];
+function drawGrow(g,J,dark,pal,mode,age,wt){
+  if(age<0||age>6)return;
+  const cx=J.x,cy=J.y-J.r*.15,ed=Math.max(J.r*1.6,Math.min(J.W-cx,J.H-cy)),R=Math.min(J.r*4,ed);
+  const out=x=>{x=clamp(x,0,1);return 1-(1-x)*(1-x)},fade=(a0,d)=>1-clamp((age-a0)/d,0,1);
+  const cf=J.flareCfg||LIGHT_FLARE,cols=dark?['#cfdcf2','#ff6b7d']:(cf?cf.cols:['#ff5fae','#ff9fcf']),dk=dark?.5:(cf?cf.k:1);   // additive light is much stronger, so dark mode is toned down
+  const disc=(col,rx,ry,al,ox,oy)=>{if(al<=.003||rx<1)return;g.save();g.translate(cx+(ox||0),cy+(oy||0));g.scale(rx,ry);g.globalAlpha=clamp(al*dk*wt,0,1)*FA;g.drawImage(flareSprite(col),-1,-1,2,2);g.restore();g.globalAlpha=1};
+  if(mode==='expand'){const r=J.r*.9+(R-J.r*.9)*out(age/1.5);disc(cols[0],r,r,.95*fade(.5,3.2));disc(cols[1],r*.5,r*.5,.8*fade(.4,2.4))}
+  else if(mode==='slow'){const r=J.r*.9+(R-J.r*.9)*out(age/2.2);disc(cols[0],r,r,.95*clamp(age/.5,0,1)*fade(1.2,3.8));disc(cols[1],r*.5,r*.5,.8*clamp(age/.5,0,1)*fade(1,3))}
+  else if(mode==='wave'){const u=out(age/1.9),r=J.r*.9+(R-J.r*.9)*u;disc(cols[0],r,r,.55*(1-u)*fade(0,2));disc(cols[1],J.r*1.4,J.r*1.4,.6*fade(0,1.6));
+    if(u<1){g.strokeStyle=rgba(cols[0],1);g.globalAlpha=.9*dk*wt*(1-u)*FA;g.lineWidth=1+2.4*(1-u);g.beginPath();g.arc(cx,cy,r,0,TAU);g.stroke();g.globalAlpha=1}}
+  else if(mode==='stretch'){const u=out(age/1.7),rx=J.r*.8+(R-J.r*.8)*u,ry=J.r*2.2+(R-J.r*2.2)*u,oy=(1-u)*J.r*1.2;   // starts as a tall oval along the body and stretches out into a circle
+    disc(cols[0],rx,ry,.95*fade(.7,3),0,oy);disc(cols[1],rx*.5,ry*.45,.8*fade(.5,2.2),0,oy*.5)}
+  else if(mode==='stage'){disc(cols[1],J.r*1.5,J.r*1.5,.95*fade(.2,1.8));const u=out((age-.3)/1.7),r=R*u;disc(cols[0],r,r,.9*fade(1.2,3))}
+  else if(mode==='ripples'){for(let i=0;i<3;i++){const a2=age-i*.4;if(a2<0)continue;const u=out(a2/1.9),r=J.r*.9+(R-J.r*.9)*u;disc(cols[i%2],r,r,.6*(1-u)*(1-u*.3))}}
+}
 function drawFlare(g,J,dark,pal,mode){
+  if(GROW.includes(mode)){const fl=J.flares||[],n=fl.length;fl.forEach((t0,i)=>drawGrow(g,J,dark,pal,mode,J.tNow-t0,Math.pow(.8,n-1-i)*(n>1?.85:1)));return}
   const k=J.glow,a=1-k,cx=J.x,cy=J.y-J.r*.15,
     ed=Math.max(J.r*1.6,Math.min(J.W-cx,J.H-cy)),   // the flare stays inside the right and bottom edges of its box, so it is never sliced off (the top and left are the window's own edge)
     bloom=(col,rr,al)=>{rr=Math.min(rr,ed);g.globalAlpha=clamp(al,0,1)*FA;g.drawImage(flareSprite(col),cx-rr,cy-rr,rr*2,rr*2);g.globalAlpha=1};

@@ -53,7 +53,7 @@ const pageTitle = title ? `${title} · ll0ngvu` : 'll0ngvu';
   <body transition:animate="none">
     <div class={`shell ${three ? 'three' : ''}`}>
       <aside class="panel side">
-        <a href={`${base}/`} aria-label="Home" class="logo-link"><Logo /></a>
+        <div class="logo-link"><Logo /></div>
         <span class="brand" aria-hidden="true">ll0ngvu</span>
         <button type="button" class="menu-btn" aria-expanded="false" aria-controls="site-tree" data-menu-btn>Menu</button>
         <nav class="tree" id="site-tree" aria-label="Site">

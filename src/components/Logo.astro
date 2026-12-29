@@ -16,8 +16,8 @@
 </style>
 <script>
   const ST = { cursor: 'curious', flare: 'stretch' };
-  const PAL = { dark: ['#f4f7fb', '#aab4c2', '#ff4a5e'], light: ['#4a0a3a', '#10163f', '#ff7fc0'] };
-  const PARAMS = [{ r: .2607, sy: 1.08, len: .793, M: 20, tent: 11, arms: 3, T: 5.4, wx: .1, wy: .025, cy: .37, bob: .03, lim: .14, wave: .4, spd: .24, turn: 1, ox: 0, oy: 0, sc: 1 }];
+  const PAL = { dark: ['#f4f7fb', '#aab4c2', '#ff4a5e'], light: ['#4a0a3a', '#10163f', '#ff9ad4'] };
+  const PARAMS = [{ r: .2216, sy: 1.08, len: .674, M: 20, tent: 11, arms: 3, T: 5.4, wx: .1, wy: .025, cy: .37, bob: .03, lim: .14, wave: .4, spd: .24, turn: 1, ox: 0, oy: 0, sc: 1 }];
   const host = document.querySelector<HTMLElement>('[data-jelly-logo]')!;
 
 const TAU=Math.PI*2, PI=Math.PI, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -52,7 +52,7 @@ function makeJelly(S,o,k,W0,H0){
     rx:0,ry:0,sag:0,cs:1,sn:0,sx:o.sx||1,sy:o.sy||1,rings:[],sparks:[],lastF:0,motes:[],wp:null,wpT:0,hd:-Math.PI/2,sp:0,sf:0,pw:1,skew:0,skewT:0,mode:null};
   // the invisible box it swims in, from the size of the canvas (the unit S sets how big the jellyfish is)
   J.W=W0||S;J.H=H0||S;const padT=.41*S,padB=o.len*S+.07*S;
-  J.bx=Math.max(S*.08,(J.W-2*.24*S)/2);J.by=Math.max(S*.08,(J.H-padT-padB)/2);J.ecx=J.W/2;J.ecy=padT+J.by;J.x=J.ecx;J.y=J.ecy;J.esc=0;J.escCool=0;J.bias=0;J.turnDir=rnd()<.5?-1:1;J.glow=0;J.seenClick=0;J.bolt=0;J.z=0;J.zt=0;
+  J.bx=Math.max(S*.08,(J.W-2*.24*S)/2);J.by=Math.min(S*.08,Math.max(S*.04,(J.H-padT-padB)/2));J.ecx=J.W/2;J.ecy=padT+J.by;J.x=J.ecx;J.y=J.ecy;J.esc=0;J.escCool=0;J.bias=0;J.turnDir=rnd()<.5?-1:1;J.glow=0;J.seenClick=0;J.bolt=0;J.z=0;J.zt=0;
   J.x=J.ecx+(o.ox||0)*J.bx;J.y=J.ecy+(o.oy||0)*J.by;
   J.lastF=Math.floor(J.ph-.1);
   for(let i=0;i<(o.motes||0);i++)J.motes.push({x:rnd()*S,y:rnd()*S,ix:0,iy:0,vy:-(.008+rnd()*.018)*S,ph:rnd()*TAU,s:.6+rnd()*.8});

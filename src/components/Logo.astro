@@ -337,7 +337,7 @@ function drawLantern0(g,J,t,[c1,c2,c3],dark,lw){
     const ease3 = (v: number) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
     const UPA = -Math.PI / 2;
     let W = 0, H = 0, S = 150, wide = false, J: any = null;
-    let obs: any = null, turnT0 = 0, st = 'home', dest: any = null, destT = 0, dash: any = null, al = 1, trail: any[] = [];
+    let route: any[] = [], obs: any = null, turnT0 = 0, st = 'home', dest: any = null, destT = 0, dash: any = null, al = 1, trail: any[] = [];
     const slot = { x: 100, y: 70 };
     const hiddenPanel = () => root.dataset.panel === 'hidden';
     let prevHidden = hiddenPanel();
@@ -355,6 +355,18 @@ function drawLantern0(g,J,t,[c1,c2,c3],dark,lw){
       for (let i = 0; i <= 14; i++) { const u = i / 14; if (hitsObs(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u)) return true; }
       return false;
     };
+    // Swimming around the sketch: aim for its corners (never its flat sides) so the path bends smoothly.
+    const planRoute = (d: any) => {
+      if (!obs || !crossesObs(J.x, J.y, d.x, d.y)) return [d];
+      const cl = (p: any) => ({ x: Math.max(60, Math.min(W - 60, p.x)), y: Math.max(70, Math.min(H - 140, p.y)) });
+      const C = [cl({ x: obs.l - 50, y: obs.t - 90 }), cl({ x: obs.r + 50, y: obs.t - 90 }), cl({ x: obs.r + 50, y: obs.b + 50 }), cl({ x: obs.l - 50, y: obs.b + 50 })];
+      const len = (pts: any[]) => { let s = 0, p: any = J; for (const q of pts) { s += Math.hypot(q.x - p.x, q.y - p.y); p = q; } return s; };
+      const ok = (pts: any[]) => { let p: any = J; for (const q of pts) { if (crossesObs(p.x, p.y, q.x, q.y)) return false; p = q; } return true; };
+      let best: any = null, bl = 1e9;
+      for (const c of C) { const pts = [c, d]; if (ok(pts) && len(pts) < bl) { bl = len(pts); best = pts; } }
+      for (let i = 0; i < 4 && !best; i++) for (let j = 0; j < 4; j++) { if (i === j) continue; const pts = [C[i], C[j], d]; if (ok(pts) && len(pts) < bl) { bl = len(pts); best = pts; } }
+      return best || [d];
+    };
     // Where the jellyfish lives: the spot at the top of the left panel (the invisible slot in the layout).
     const readSlot = () => {
       if (!J) return;
@@ -371,16 +383,16 @@ function drawLantern0(g,J,t,[c1,c2,c3],dark,lw){
       const vv = Math.hypot(J.vx, J.vy), dir = vv > 12 ? Math.atan2(J.vy, J.vx) : J.hd;
       let best: any = null, bs = 1e9;
       for (let i = 0; i < 16; i++) {
-        const p = { x: 100 + Math.random() * Math.max(10, W - 200), y: 80 + Math.random() * Math.max(10, H - 260) };
-        const dx = p.x - J.x, dy = p.y - J.y, d = Math.hypot(dx, dy); if (d < 260 || hitsObs(p.x, p.y) || crossesObs(J.x, J.y, p.x, p.y)) continue;
-        const sc = Math.abs(angDiff(Math.atan2(dy, dx), dir)) + Math.random() * .5; if (sc < bs) { bs = sc; best = p; }
+        const p = { x: 140 + Math.random() * Math.max(10, W - 280), y: 90 + Math.random() * Math.max(10, H - 280) };
+        const dx = p.x - J.x, dy = p.y - J.y, d = Math.hypot(dx, dy); if (d < 300 || hitsObs(p.x, p.y)) continue;
+        const sc = Math.abs(angDiff(Math.atan2(dy, dx), dir)) + Math.random() * .5 + (crossesObs(J.x, J.y, p.x, p.y) ? .5 : 0); if (sc < bs) { bs = sc; best = p; }
       }
       if (best) return best;
       for (let i = 0; i < 40; i++) { const p = { x: 100 + Math.random() * Math.max(10, W - 200), y: 80 + Math.random() * Math.max(10, H - 260) }; if (!hitsObs(p.x, p.y)) return p; }
       return { x: W / 2, y: H - 200 };
     };
     const leave = (t: number, initial?: boolean) => {
-      goFree(); J.hold = false; J.tb = 0; st = 'away'; dest = null; trail = [];
+      goFree(); J.hold = false; J.tb = 0; st = 'away'; dest = null; route = []; trail = [];
       if (initial) { const p = pickAhead(); place(p.x, p.y); }
     };
     // Panel shown again: a strong pulse, then it shoots back to its spot along a gentle arc in about a second.
@@ -398,10 +410,10 @@ function drawLantern0(g,J,t,[c1,c2,c3],dark,lw){
       if (obs && !clear()) { // bend the path around the sketch
         for (const c of [[slot.x + 60, J.y], [J.x, slot.y], [slot.x, J.y], [mx - px * len * .3, my - py * len * .3]]) { cx = c[0]; cy = c[1]; if (clear()) break; }
       }
-      dash = { x0: J.x, y0: J.y, cx, cy, t0: t };
+      dash = { x0: J.x, y0: J.y, cx, cy, t0: t, T: Math.max(.9, Math.min(3.6, .55 + len / 420)) };
     };
     const dashStep = (t: number, dt: number) => {
-      const u = Math.min(1, (t - dash.t0) / 2.0), s = 1 - (1 - u) * (1 - u), q = 1 - s, px0 = J.x, py0 = J.y;
+      const u = Math.min(1, (t - dash.t0) / dash.T), s = .6 * (1 - (1 - u) * (1 - u)) + .4 * ease3(u), q = 1 - s, px0 = J.x, py0 = J.y;
       const x = q * q * dash.x0 + 2 * q * s * dash.cx + s * s * slot.x, y = q * q * dash.y0 + 2 * q * s * dash.cy + s * s * slot.y;
       J.x = x; J.y = Math.max(60, y); J.vx = (J.x - px0) / dt; J.vy = (J.y - py0) / dt;
       const sp = Math.hypot(J.vx, J.vy); const dir = sp > 40 ? Math.atan2(J.vy, J.vx) : J.hd;
@@ -415,12 +427,13 @@ function drawLantern0(g,J,t,[c1,c2,c3],dark,lw){
       if ((st === 'away' || st === 'turn') && obs && hitsObs(J.x, J.y)) { // pushed out of the sketch by the shortest way
         const pl = J.x + 45 - obs.l, pr = obs.r - (J.x - 45), pt = J.y + 80 - obs.t, pb = obs.b - (J.y - 40), m = Math.min(pl, pr, pt, pb);
         const sx = m === pl ? -1 : m === pr ? 1 : 0, sy = m === pt ? -1 : m === pb ? 1 : 0;
-        J.x += sx * m * .12; J.y += sy * m * .12; J.vx += sx * m * 6 * dt; J.vy += sy * m * 6 * dt; dest = null;
+        J.x += sx * m * .12; J.y += sy * m * .12; J.vx += sx * m * 6 * dt; J.vy += sy * m * 6 * dt; route = [];
       }
       if (st === 'turn') { J.tx = slot.x; J.ty = Math.max(64, slot.y); const k = Math.exp(-dt * 1.2); J.vx *= k; J.vy *= k; if (t - turnT0 >= 1.5) launch(t); }
       if (st === 'away') {
-        if (!dest || Math.hypot(dest.x - J.x, dest.y - J.y) < 70 || t > destT) { dest = pickAhead(); destT = t + 16; }
-        J.tx = dest.x; J.ty = Math.max(64, dest.y);
+        if (route.length && Math.hypot(route[0].x - J.x, route[0].y - J.y) < (route.length > 1 ? 120 : 90)) route.shift();
+        if (!route.length || t > destT) { dest = pickAhead(); route = planRoute(dest); destT = t + 22; }
+        J.tx = route[0].x; J.ty = Math.max(64, route[0].y);
         // soft walls keep it inside the window (and under the top edge)
         const L = 34, Rr = W - 40, Tp = 78, Bt = H - 135, k = 7 * dt;
         if (J.x < L) J.vx += (L - J.x) * k; if (J.x > Rr) J.vx -= (J.x - Rr) * k;

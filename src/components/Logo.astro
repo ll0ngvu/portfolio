@@ -337,7 +337,7 @@ function drawLantern0(g,J,t,[c1,c2,c3],dark,lw){
     const ease3 = (v: number) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
     const UPA = -Math.PI / 2;
     let W = 0, H = 0, S = 150, wide = false, J: any = null;
-    let route: any[] = [], obs: any = null, turnT0 = 0, st = 'home', dest: any = null, destT = 0, dash: any = null, al = 1, trail: any[] = [];
+    let route: any[] = [], obs: any = null, turnT0 = 0, st = 'home', dest: any = null, destT = 0, tele: any = null, al = 1, trail: any[] = [];
     const slot = { x: 100, y: 70 };
     const hiddenPanel = () => root.dataset.panel === 'hidden';
     let prevHidden = hiddenPanel();
@@ -392,44 +392,52 @@ function drawLantern0(g,J,t,[c1,c2,c3],dark,lw){
       return { x: W / 2, y: H - 200 };
     };
     const leave = (t: number, initial?: boolean) => {
-      goFree(); J.hold = false; J.tb = 0; st = 'away'; dest = null; route = []; trail = [];
+      goFree(); J.hold = false; J.tb = 0; st = 'away'; dest = null; route = []; trail = []; tele = null;
       if (initial) { const p = pickAhead(); place(p.x, p.y); }
     };
-    // Panel shown again: a strong pulse, then it shoots back to its spot along a gentle arc in about a second.
+    // Panel shown again: the jellyfish melts away where it is, a small bead of light with two thin ribbons
+    // flies to its spot along a gentle arc, and the jellyfish re-forms there with a soft bloom.
+    const OUT = .45, FL = .55, IN = .55;
     const back = (t: number) => {
-      if (st === 'home') return;
-      goFree(); J.wh = undefined; st = 'turn'; turnT0 = t; J.hold = true; J.tb = 1; // first it turns to face its spot (1.5 s)
-    };
-    const launch = (t: number) => { // then one strong stroke of the bell and a fast dash back
-      J.hold = false; J.tb = 0; st = 'dash'; J.ph = Math.ceil(J.ph);
-      const dx = slot.x - J.x, dy = slot.y - J.y, len = Math.hypot(dx, dy) || 1;
-      let px = -dy / len, py = dx / len; const mx = (J.x + slot.x) / 2, my = (J.y + slot.y) / 2; if (py < 0) { px = -px; py = -py; }
-      let cx = mx + px * len * .12, cy = my + py * len * .12;
-      const bez = (u: number) => { const q = 1 - u; return { x: q * q * J.x + 2 * q * u * cx + u * u * slot.x, y: q * q * J.y + 2 * q * u * cy + u * u * slot.y }; };
+      if (st === 'home' || st === 'tele') return;
+      goFree(); J.wh = undefined; J.hold = true; J.tb = 0; J.vx = J.vy = 0; st = 'tele';
+      const P = { x: J.x, y: J.y }, S = { x: slot.x, y: slot.y };
+      const dx = S.x - P.x, dy = S.y - P.y, len = Math.hypot(dx, dy) || 1;
+      let px = -dy / len, py = dx / len; if (py > 0) { px = -px; py = -py; }
+      const mx = (P.x + S.x) / 2, my = (P.y + S.y) / 2;
+      let cx = mx + px * len * .14, cy = my + py * len * .14;
+      const bez = (u: number) => { const q = 1 - u; return { x: q * q * P.x + 2 * q * u * cx + u * u * S.x, y: q * q * P.y + 2 * q * u * cy + u * u * S.y }; };
       const clear = () => { for (let i = 1; i < 16; i++) { const p = bez(i / 16); if (hitsObs(p.x, p.y)) return false; } return true; };
-      if (obs && !clear()) { // bend the path around the sketch
-        for (const c of [[slot.x + 60, J.y], [J.x, slot.y], [slot.x, J.y], [mx - px * len * .3, my - py * len * .3]]) { cx = c[0]; cy = c[1]; if (clear()) break; }
-      }
-      dash = { x0: J.x, y0: J.y, cx, cy, t0: t, T: Math.max(.9, Math.min(3.6, .55 + len / 420)) };
+      if (obs && !clear()) for (const c of [[mx - px * len * .3, my - py * len * .3], [S.x + 60, P.y], [P.x, S.y], [S.x, P.y]]) { cx = c[0]; cy = c[1]; if (clear()) break; }
+      tele = { t0: t, P, S, cx, cy, moved: false, t1: 0 };
     };
-    const dashStep = (t: number, dt: number) => {
-      const u = Math.min(1, (t - dash.t0) / dash.T), s = .6 * (1 - (1 - u) * (1 - u)) + .4 * ease3(u), q = 1 - s, px0 = J.x, py0 = J.y;
-      const x = q * q * dash.x0 + 2 * q * s * dash.cx + s * s * slot.x, y = q * q * dash.y0 + 2 * q * s * dash.cy + s * s * slot.y;
-      J.x = x; J.y = Math.max(60, y); J.vx = (J.x - px0) / dt; J.vy = (J.y - py0) / dt;
-      const sp = Math.hypot(J.vx, J.vy); const dir = sp > 40 ? Math.atan2(J.vy, J.vx) : J.hd;
-      const lean = Math.max(-1.5708, Math.min(1.5708, angDiff(dir, UPA))); let tg = UPA + lean;
-      tg += angDiff(UPA, tg) * ease3((u - .55) / .45);
-      J.hd += angDiff(tg, J.hd) * Math.min(1, dt * 12); J.tilt = angDiff(J.hd, UPA); J.cs = Math.cos(J.tilt); J.sn = Math.sin(J.tilt);
-      trail.push({ x: J.x, y: J.y + 6, t });
-      if (u >= 1) { st = 'home'; goHome(); place(slot.x, slot.y); J.hd = UPA; J.av = 0; }
+    const telePt = (h: number) => { const q = 1 - h, T = tele; return { x: q * q * T.P.x + 2 * q * h * T.cx + h * h * T.S.x, y: q * q * T.P.y + 2 * q * h * T.cy + h * h * T.S.y }; };
+    const teleStep = (t: number, dt: number) => {
+      const a = t - tele.t0;
+      if (a < OUT) { al = 1 - ease3(a / OUT) * 1; J.tx = J.x; J.ty = J.y; return; }
+      if (!tele.moved) { tele.moved = true; tele.t1 = t; goHome(); place(slot.x, slot.y); J.hd = UPA; J.av = 0; J.hold = false; J.tilt = 0; J.cs = 1; J.sn = 0; }
+      const v = Math.min(1, (t - tele.t1) / IN); al = ease3(v);
+      if (v >= 1 && a > FL + .3) { st = 'home'; al = 1; }
+    };
+    const drawTele = (t: number, dark: boolean) => {
+      if (!tele) return; const T = tele, a = t - T.t0; if (a > FL + 1.2) { if (st !== 'tele') tele = null; return; }
+      const col = dark ? '#cfdcf2' : '#d94c9a', sp = glowSprite(col), e = 1 - (1 - Math.max(0, Math.min(1, a / FL))) ** 2, fd = 1 - Math.max(0, Math.min(1, (a - FL) / .3));
+      const perp = (h: number) => { const p0 = telePt(Math.max(0, h - .01)), p1 = telePt(Math.min(1, h + .01)), n = Math.hypot(p1.x - p0.x, p1.y - p0.y) || 1; return { x: -(p1.y - p0.y) / n, y: (p1.x - p0.x) / n }; };
+      g.strokeStyle = col; g.lineCap = 'round';
+      if (fd > 0) for (const sg of [1, -1]) for (let i = 0; i < 30; i++) {
+        const k = i / 30, h = e - k * .3; if (h < 0) break; const p = telePt(h), n = telePt(Math.min(1, h + .012)), pr = perp(h), am = sg * (2 + 9 * k) * Math.sin(k * 6.283 * 1.2 + .5);
+        g.lineWidth = 1.1 * (1 - k); g.globalAlpha = .55 * (1 - k) * fd; g.beginPath(); g.moveTo(p.x + pr.x * am, p.y + pr.y * am); g.lineTo(n.x + pr.x * am, n.y + pr.y * am); g.stroke();
+      }
+      if (a < FL + .15) { const hd = telePt(e), r = 11; g.globalAlpha = .85 * (1 - Math.max(0, Math.min(1, (a - FL) / .15))); g.drawImage(sp, hd.x - r, hd.y - r, r * 2, r * 2); }
+      if (a > OUT) { const u = Math.min(1, (a - OUT) / .6), r = 8 + 52 * (1 - (1 - u) * (1 - u)); g.globalAlpha = .5 * (1 - u); g.drawImage(sp, T.S.x - r, T.S.y - r, r * 2, r * 2); }
+      g.globalAlpha = 1;
     };
     const drive = (t: number, dt: number) => {
-      if ((st === 'away' || st === 'turn') && obs && hitsObs(J.x, J.y)) { // pushed out of the sketch by the shortest way
+      if ((st === 'away') && obs && hitsObs(J.x, J.y)) { // pushed out of the sketch by the shortest way
         const pl = J.x + 45 - obs.l, pr = obs.r - (J.x - 45), pt = J.y + 80 - obs.t, pb = obs.b - (J.y - 40), m = Math.min(pl, pr, pt, pb);
         const sx = m === pl ? -1 : m === pr ? 1 : 0, sy = m === pt ? -1 : m === pb ? 1 : 0;
         J.x += sx * m * .12; J.y += sy * m * .12; J.vx += sx * m * 6 * dt; J.vy += sy * m * 6 * dt; route = [];
       }
-      if (st === 'turn') { J.tx = slot.x; J.ty = Math.max(64, slot.y); const k = Math.exp(-dt * 1.2); J.vx *= k; J.vy *= k; if (t - turnT0 >= 1.5) launch(t); }
       if (st === 'away') {
         if (route.length && Math.hypot(route[0].x - J.x, route[0].y - J.y) < (route.length > 1 ? 120 : 90)) route.shift();
         if (!route.length || t > destT) { dest = pickAhead(); route = planRoute(dest); destT = t + 22; }
@@ -486,12 +494,13 @@ function drawLantern0(g,J,t,[c1,c2,c3],dark,lw){
       card.pm.x = card.mouse.x; card.pm.y = card.mouse.y;
       drive(t, dt);
       stepJelly(J, t, dt, card);
-      if (st === 'dash') dashStep(t, dt);
-      al += ((st === 'home' ? 1 : .85) - al) * Math.min(1, dt * 2); J.z = 2 * (1 - al); // out in the page it is a little see-through over the text
+      if (st === 'tele') teleStep(t, dt);
+      if (st !== 'tele') al += ((st === 'home' ? 1 : .85) - al) * Math.min(1, dt * 2); J.z = 2 * (1 - al); // out in the page it is a little see-through over the text
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
       g.globalCompositeOperation = dark ? 'lighter' : 'source-over'; // light adds up on dark; deep colours sit on white
       const pal = dark ? PAL.dark : PAL.light;
       drawLantern(g, J, t, pal, dark, S / 150);
+      drawTele(t, dark);
       if (trail.length) { // the faint glowing streak behind the jellyfish as it shoots home
         trail = trail.filter((p) => t - p.t < .5); const sp = glowSprite(dark ? '#cfe0ff' : '#ff9ad4');
         for (const p of trail) { const k = 1 - (t - p.t) / .5, z = 22 * (.5 + .5 * k); g.globalAlpha = .5 * k; g.drawImage(sp, p.x - z, p.y - z, z * 2, z * 2); }

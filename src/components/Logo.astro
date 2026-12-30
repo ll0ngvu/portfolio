@@ -1,17 +1,23 @@
 ---
 // A glowing jellyfish, drawn live on a plain 2D canvas: no animation library.
-// It swims in strokes (a quick flap of the bell, then a glide) across an invisible box, with an occasional slow
-// pirouette. Its core glows, lights ripple around the rim and beads of light slide down the tentacles.
-// Cost control: nothing runs until the page is idle, drawing stops while the logo is off-screen or the tab is hidden,
-// halos and dots are small gradient sprites drawn once and reused (no blur filters), and `transition:persist` keeps one
-// canvas alive across page swaps. Dark mode is silver with a red glow inside the bell; light mode is the berry-black bell with midnight tentacles.
+// With the left panel open it hovers in its spot at the top of the panel (bobbing, with a slight tilt). When the panel is hidden with
+// the edge tab, it swims out into the page like a real jellyfish: bell pulses drive it forward in bursts, it glides between strokes,
+// turns slowly and can lean right over. When the panel is shown again it shoots back to its spot in about a second.
+// On desktop the canvas is a fixed layer over the window (it never blocks clicks); on tablets and phones it stays inside its small box.
+// Cost control: nothing runs until the page is idle, drawing stops while the tab is hidden, halos and dots are small gradient sprites
+// drawn once and reused (no blur filters), the loop is capped at 60 fps, and `transition:persist` keeps one canvas alive across page swaps.
 ---
+<div class="logo-slot" aria-hidden="true"></div>
 <div class="logo" data-jelly-logo transition:persist="jelly-logo" role="img" aria-label="A glowing jellyfish swimming"></div>
 <style>
-  /* The jellyfish has a roomy swimming area: as wide as the panel and 185px tall (a small square in the phone top bar). */
+  /* Tablet / phone: the jellyfish swims in a small box (a small square in the phone top bar). */
+  .logo-slot { display: none; }
   .logo { width: 100%; height: 185px; margin: -4px auto -16px; contain: layout paint size; }
-  /* On the desktop panel the box starts at the very top of the window (the panel's top padding moves into the logo), so nothing is cut off up there. */
-  @media (min-width: 901px) { .logo { height: 209px; margin-top: 0; } }
+  /* Desktop: the slot keeps the jellyfish's place at the top of the left panel; the canvas itself is a see-through layer over the whole window. */
+  @media (min-width: 901px) {
+    .logo-slot { display: block; width: 100%; height: 209px; margin: 0 auto -16px; }
+    .logo { position: fixed; z-index: 15; left: 0; top: 0; width: 100vw; height: 100vh; height: 100dvh; margin: 0; contain: none; pointer-events: none; visibility: visible; }
+  }
   .logo :global(canvas) { display: block; width: 100%; height: 100%; }
 </style>
 <script>
@@ -82,7 +88,7 @@ function stepJelly(J,t,dt,card){
     if(!J.flares)J.flares=[];
     if(t-(J.lastFlare||-9)>.35&&J.flares.length<4){J.flares.push(t);J.lastFlare=t;J.glow=Math.min(1,J.glow+.55)}else J.glow=Math.min(1,J.glow+.12)}
   if(J.flares)J.flares=J.flares.filter(f=>t-f<6);
-  J.ph+=dt/o.T*(1+.3*J.ex);
+  J.ph+=dt/o.T*(1+.3*J.ex)*(J.wild?(1.6+.6*(J.sprint||0)):1);
   const fl=Math.floor(J.ph-.1);
   if(fl!==J.lastF){J.lastF=fl;
     if(o.rings){J.rings.push({t0:t});if(J.rings.length>3)J.rings.shift()}
@@ -128,8 +134,8 @@ function stepJelly(J,t,dt,card){
   // ---- hover: it stays near the middle of its box. Each pulse lifts it a little, then it sinks back, tilting slowly from side to side;
   //      when the pointer is near it leans that way (and reaches with its tentacles) instead of swimming over ----
   const lean=mi?clamp((m.x-ecx)/bx,-1,1):0,leanY=mi?clamp((m.y-ecy)/by,-1,1):0;
-  const hx=ecx,hy=ecy+.35*by*Math.sin(t*.35+J.k);   // straight up and down: no sideways drift
-  const want=UP+(mi?lean*.16:.1*Math.sin(t*.23+J.k*2)+.04*Math.sin(t*.57));   // very slight rotation
+  const fr=J.free,hx=fr?J.tx:ecx,hy=fr?J.ty:ecy+.35*by*Math.sin(t*.35+J.k);   // straight up and down: no sideways drift
+  const wl=fr&&J.wild,want0=wl?((J.wh===undefined||Math.abs(angDiff(Math.atan2(J.ty-J.y,J.tx-J.x),J.wh))>.5)&&(J.wh=Math.atan2(J.ty-J.y,J.tx-J.x)),J.wh):fr?UP+clamp(J.vx/(S*1.1),-1,1)*.5+.06*Math.sin(t*.4):UP+(mi?lean*.16:.1*Math.sin(t*.23+J.k*2)+.04*Math.sin(t*.57));const want=wl?UP+clamp(angDiff(want0,UP),-1.5708,1.5708):want0,dn=wl?Math.max(0,Math.sin(want0)):0;   // very slight rotation
   const chase=mi&&(ST.cursor==='curious'||ST.cursor==='companion'||ST.cursor==='shy');
   if(J.sf>sf+.5){J.bias=(rnd()<.5?-1:1)*(.12+rnd()*.38);J.turnDir=rnd()<.5?-1:1}
   if(J.pwNow){J.pw=J.pwNow;J.pwNow=0}else if(J.sf>sf+.5)J.pw=.35+rnd()*.4;if(J.sf>sf+.5){const ho=Math.cos(J.hd)*(J.x-ecx)/bx+Math.sin(J.hd)*(J.y-ecy)/by,ddn=out(J.x,J.y);if(ho>0&&ddn>.45&&!fleeing)J.pw*=1-.8*clamp((ddn-.45)/.5,0,1)}   // heading for a wall: only a gentle stroke, so it glides while it curves away
@@ -143,25 +149,25 @@ function stepJelly(J,t,dt,card){
   let dh=angDiff(want,J.hd);
   if(J.mode==='spin'){const p=(J.ph-J.mStart)/J.mLen;
     if(p>=1){J.mode=null;J.phi=0;J.twist=0}else{const pp=clamp(p,0,1);J.phi=TAU*ease(pp);J.twist=Math.pow(Math.sin(PI*pp),.8)}}
-  else{{const nw=clamp((dd-.45)/.5,0,1),cap=fleeing?2.4:.34+.22*nw,gn=fleeing?3:.55+.4*nw;J.hd+=clamp(dh*(1-Math.exp(-dt*gn)),-cap*dt,cap*dt)}J.twist+=(0-J.twist)*(1-Math.exp(-dt*4));if(J.twist<.002)J.twist=0}
+  else{{const nw=clamp((dd-.45)/.5,0,1),cap=wl?1.3:fleeing?2.4:.34+.22*nw,gn=wl?1.6:fleeing?3:.55+.4*nw;if(wl){J.av=(J.av||0)+((2.4+4.6*(J.sprint||0))*dh-(2.6+2.4*(J.sprint||0))*(J.av||0))*dt;J.av=clamp(J.av,-.9-1.5*(J.sprint||0),.9+1.5*(J.sprint||0));J.hd+=J.av*dt}else{J.av=0;J.hd+=clamp(dh*(1-Math.exp(-dt*gn)),-cap*dt,cap*dt)}}J.twist+=(0-J.twist)*(1-Math.exp(-dt*4));if(J.twist<.002)J.twist=0}
   J.tilt=angDiff(J.hd,UP);
   J.cs=Math.cos(J.tilt);J.sn=Math.sin(J.tilt);
   const skT=J.mode==='spin'?0:clamp(dh/.7,-1,1)*Math.pow(J.c,.8)*.9;   // when it needs to turn, one side of the bell squeezes harder
   J.skew+=(skT-J.skew)*(1-Math.exp(-dt*3));
   const sq=(sf<.3?Math.pow(Math.sin(PI*sf/.3),1.2):0)+((sf>=.3&&sf<.55)?.35*Math.sin(PI*(sf-.3)/.25):0);  // main jet, then the push from the recoil
   const A=S*o.spd*sq*J.pw*(J.mode==='spin'?.4:1)*(1-.3*J.z);
-  J.vx+=Math.cos(J.hd)*A*dt;J.vy+=Math.sin(J.hd)*A*dt+S*.005*dt;
-  J.vx+=(hx-J.x)*.9*dt;J.vy+=(hy-J.y)*.9*dt;   // it drifts back to its spot
-  if(dd>1){const k=(dd-1)*12;J.vx+=(ecx-J.x)*k*dt;J.vy+=(ecy-J.y)*k*dt}
-  const drg=Math.exp(-dt*.75);J.vx*=drg;J.vy*=drg;
-  J.x+=J.vx*dt;J.y+=J.vy*dt;J.x+=(ecx-J.x)*Math.min(1,dt*3);J.y=clamp(J.y,ecy-by,ecy+by);
+  const sqw=sf<.3?(sf<.08?sf/.08:Math.exp(-(sf-.08)/.1)):0,Aw=wl?S*o.spd*sqw*(J.pw+(J.sprint||0)*(.75-J.pw))*(10+12*(J.sprint||0))*(1-.7*dn)*(1-.3*J.z)*clamp(1.5-Math.abs(dh)/.8,0,1):A;J.vx+=Math.cos(J.hd)*Aw*dt;J.vy+=Math.sin(J.hd)*Aw*dt+S*.005*dt+(wl?S*.12*dn*dt:0);
+  if(!wl){J.vx+=(hx-J.x)*.9*dt;J.vy+=(hy-J.y)*.9*dt}   // it drifts back to its spot
+  if(dd>1&&!fr){const k=(dd-1)*12;J.vx+=(ecx-J.x)*k*dt;J.vy+=(ecy-J.y)*k*dt}
+  const drg=Math.exp(-dt*(wl?.35:.75));J.vx*=drg;J.vy*=drg;
+  J.x+=J.vx*dt;J.y+=J.vy*dt;if(!fr){J.x+=(ecx-J.x)*Math.min(1,dt*3);J.y=clamp(J.y,ecy-by,ecy+by)}
   J.z+=(J.zt-J.z)*(1-Math.exp(-dt*.18));
   // water current from the cursor's own movement
   let cux=0,cuy=0;
   if(mi&&(ST.cursor==='currents'||ST.cursor==='curious')){const f=ST.cursor==='currents'?1:.5;
     cux=clamp(card.mv.x/S,-1.2,1.2)*.35*f*Math.max(prox,.35);cuy=clamp(card.mv.y/S,-1.2,1.2)*.2*f*Math.max(prox,.35)}
   J.cur.x+=(cux-J.cur.x)*Math.min(1,dt*3);J.cur.y+=(cuy-J.cur.y)*Math.min(1,dt*3);
-  const gx=J.cur.x-Math.cos(J.hd)*.85-J.vx/S*1.5,gy=.4+J.cur.y-Math.sin(J.hd)*.85-J.vy/S*1.5;
+  const ax=wl?1.05:.85,gx=J.cur.x-Math.cos(J.hd)*ax-J.vx/S*(wl?.5:1.5),gy=(wl?.12:.4)+J.cur.y-Math.sin(J.hd)*ax-J.vy/S*(wl?.5:1.5);
   const tb=Math.atan2(gy,gx);J.base+=angDiff(tb,J.base)*Math.min(1,dt*4);
   // chains: each segment lags the one above it, plus a travelling wave
   const upd=(T,ax,ay,flare)=>{
@@ -325,74 +331,154 @@ function drawLantern0(g,J,t,[c1,c2,c3],dark,lw){
     const canvas = document.createElement('canvas');
     host.appendChild(canvas);
     const g = canvas.getContext('2d')!;
+    const desk = matchMedia('(min-width: 901px)');
+    const root = document.documentElement;
     const card: any = { mouse: { x: 0, y: 0, inside: false }, mv: { x: 0, y: 0 }, pm: { x: 0, y: 0 }, clickSeq: 0 };
-    let W = 0, H = 0, S = 150, Js: any[] = [];
+    const ease3 = (v: number) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+    const UPA = -Math.PI / 2;
+    let W = 0, H = 0, S = 150, wide = false, J: any = null;
+    let st = 'home', dest: any = null, destT = 0, dash: any = null, al = 1, trail: any[] = [];
+    const slot = { x: 100, y: 70 };
+    const hiddenPanel = () => root.dataset.panel === 'hidden';
+    let prevHidden = hiddenPanel();
+
+    // Where the jellyfish lives: the spot at the top of the left panel (the invisible slot in the layout).
+    const readSlot = () => {
+      if (!J) return;
+      if (wide) {
+        const el = document.querySelector('.logo-slot');
+        if (el) { const r = el.getBoundingClientRect(); slot.x = r.left + r.width / 2; slot.y = r.top + .41 * S + J.hb.by; }
+      } else { slot.x = J.homeX; slot.y = J.homeY; }
+      if (!J.free) { J.ecx = slot.x; J.ecy = slot.y; }
+    };
+    const goFree = () => { if (J.free) return; J.wild = true; J.wh = undefined; J.free = true; J.tx = J.x; J.ty = J.y; J.bx = J.by = 4000; J.ecx = J.x; J.ecy = J.y; };
+    const goHome = () => { J.wild = false; J.free = false; J.bx = J.hb.bx; J.by = J.hb.by; J.ecx = slot.x; J.ecy = slot.y; };
+    const place = (x: number, y: number) => { J.x = x; J.y = y; J.vx = J.vy = 0; if (J.free) { J.tx = x; J.ty = y; J.ecx = x; J.ecy = y; } };
+    const pickAhead = () => {
+      const vv = Math.hypot(J.vx, J.vy), dir = vv > 12 ? Math.atan2(J.vy, J.vx) : J.hd;
+      let best: any = null, bs = 1e9;
+      for (let i = 0; i < 16; i++) {
+        const p = { x: 100 + Math.random() * Math.max(10, W - 200), y: 80 + Math.random() * Math.max(10, H - 260) };
+        const dx = p.x - J.x, dy = p.y - J.y, d = Math.hypot(dx, dy); if (d < 260) continue;
+        const sc = Math.abs(angDiff(Math.atan2(dy, dx), dir)) + Math.random() * .5; if (sc < bs) { bs = sc; best = p; }
+      }
+      return best || { x: W / 2, y: H / 2 };
+    };
+    const leave = (t: number, initial?: boolean) => {
+      goFree(); st = 'away'; dest = null; trail = [];
+      if (initial) { const p = pickAhead(); place(p.x, p.y); }
+    };
+    // Panel shown again: a strong pulse, then it shoots back to its spot along a gentle arc in about a second.
+    const back = (t: number) => {
+      if (st === 'home') return;
+      goFree(); J.wh = undefined; st = 'dash'; J.ph = Math.ceil(J.ph);
+      const dx = slot.x - J.x, dy = slot.y - J.y, len = Math.hypot(dx, dy) || 1;
+      let px = -dy / len, py = dx / len; const mx = (J.x + slot.x) / 2, my = (J.y + slot.y) / 2; if (py < 0) { px = -px; py = -py; }
+      dash = { x0: J.x, y0: J.y, cx: mx + px * len * .16, cy: my + py * len * .16, t0: t };
+    };
+    const dashStep = (t: number, dt: number) => {
+      const u = Math.min(1, (t - dash.t0) / 1.0), s = .5 * ease3(u) + .5 * (1 - (1 - u) * (1 - u)), q = 1 - s, px0 = J.x, py0 = J.y;
+      const x = q * q * dash.x0 + 2 * q * s * dash.cx + s * s * slot.x, y = q * q * dash.y0 + 2 * q * s * dash.cy + s * s * slot.y;
+      J.x = x; J.y = Math.max(60, y); J.vx = (J.x - px0) / dt; J.vy = (J.y - py0) / dt;
+      const sp = Math.hypot(J.vx, J.vy); const dir = sp > 40 ? Math.atan2(J.vy, J.vx) : J.hd;
+      const lean = Math.max(-1.5708, Math.min(1.5708, angDiff(dir, UPA))); let tg = UPA + lean;
+      tg += angDiff(UPA, tg) * ease3((u - .55) / .45);
+      J.hd += angDiff(tg, J.hd) * Math.min(1, dt * 12); J.tilt = angDiff(J.hd, UPA); J.cs = Math.cos(J.tilt); J.sn = Math.sin(J.tilt);
+      trail.push({ x: J.x, y: J.y + 6, t });
+      if (u >= 1) { st = 'home'; goHome(); place(slot.x, slot.y); J.hd = UPA; J.av = 0; }
+    };
+    const drive = (t: number, dt: number) => {
+      if (st === 'away') {
+        if (!dest || Math.hypot(dest.x - J.x, dest.y - J.y) < 70 || t > destT) { dest = pickAhead(); destT = t + 16; }
+        J.tx = dest.x; J.ty = Math.max(64, dest.y);
+        // soft walls keep it inside the window (and under the top edge)
+        const L = 34, Rr = W - 40, Tp = 78, Bt = H - 135, k = 7 * dt;
+        if (J.x < L) J.vx += (L - J.x) * k; if (J.x > Rr) J.vx -= (J.x - Rr) * k;
+        if (J.y < Tp) J.vy += (Tp - J.y) * k * 3; if (J.y > Bt) J.vy -= (J.y - Bt) * k;
+        if (J.y < 58) { J.y = 58; if (J.vy < 0) J.vy = 0; }
+      }
+    };
+    const sync = () => {
+      const h = hiddenPanel(); if (!wide || h === prevHidden) { prevHidden = h; return; }
+      prevHidden = h; const t = performance.now() / 1000; readSlot(); if (h) leave(t); else back(t);
+    };
+    new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ['data-panel'] });
+
     const setup = () => {
-      const w = Math.round(host.clientWidth) || 199, h = Math.round(host.clientHeight) || 209;
-      if (w === W && h === H) return;
-      W = w; H = h; S = W < 100 ? W : 150; // the jellyfish is sized by S: full size in the sidebar, scaled down in the phone bar
-      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-      Js = PARAMS.map((p: any, i: number) => makeJelly(S, p, i + 1, W, H));
-      if (Js.length === 2) { Js[0].mate = Js[1]; Js[1].mate = Js[0]; }
+      const w = Math.round(host.clientWidth) || 199, h = Math.round(host.clientHeight) || 209, nw = desk.matches;
+      if (w !== W || h !== H) { W = w; H = h; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
+      if (!J || nw !== wide) {
+        wide = nw; S = wide ? 150 : (W < 100 ? W : 150);
+        J = makeJelly(S, PARAMS[0], 1, wide ? 207 : W, wide ? 209 : H);
+        J.hb = { bx: J.bx, by: J.by }; J.homeX = J.ecx; J.homeY = J.ecy; st = 'home'; al = 1; trail = []; prevHidden = hiddenPanel();
+        J.W = W; J.H = H; readSlot(); J.x = J.ecx; J.y = J.ecy;
+        if (wide && prevHidden) leave(performance.now() / 1000, true);
+      }
+      J.W = W; J.H = H; readSlot();
     };
     setup();
 
-    // The pointer only has to be near the logo for the jellyfish to notice it.
+    // The pointer only has to be near the jellyfish for it to notice it.
     addEventListener('pointermove', (e) => {
-      const r = canvas.getBoundingClientRect(), m = r.width * .5;
+      const r = canvas.getBoundingClientRect(), m = Math.min(r.width, 207) * .5;
       card.mouse.x = ((e.clientX - r.left) * W) / r.width; card.mouse.y = ((e.clientY - r.top) * H) / r.height;
-      card.mouse.inside = e.clientX > r.left - m && e.clientX < r.right + m && e.clientY > r.top - m && e.clientY < r.bottom + m;
+      if (wide) card.mouse.inside = e.clientX > J.x - 250 && e.clientX < J.x + 250 && e.clientY > J.y - 250 && e.clientY < J.y + 250;
+      else card.mouse.inside = e.clientX > r.left - m && e.clientX < r.right + m && e.clientY > r.top - m && e.clientY < r.bottom + m;
+      const over = hit(e); canvas.style.cursor = over ? 'pointer' : 'default'; if (wide) document.body.style.cursor = over ? 'pointer' : '';
     }, { passive: true });
 
-    // A click near the logo startles the jellyfish into a glowing bolt across the box (the click itself still works as usual).
-    // Only a click that lands on a jellyfish itself counts. It makes that jellyfish flare and bolt, and it never follows the home link
-    // (which would restart everything). A click elsewhere in the box behaves like the link always did.
-    const hit = (e: PointerEvent) => {
+    // Only a click that lands on the jellyfish itself counts: it makes it glow. It never moves it.
+    const hit = (e: MouseEvent) => {
       const r = canvas.getBoundingClientRect();
       const x = ((e.clientX - r.left) * W) / r.width, y = ((e.clientY - r.top) * H) / r.height;
-      for (const J of Js) if (jellyHit(J, x, y)) return J;
-      return null;
+      return jellyHit(J, x, y) ? J : null;
     };
-    addEventListener('click', (e) => { const J = hit(e as PointerEvent); if (J) { e.preventDefault(); J.pendClick = true; } }, true);
-    addEventListener('pointermove', (e) => { canvas.style.cursor = hit(e) ? 'pointer' : 'default'; }, { passive: true });
+    addEventListener('click', (e) => { if (reduced) return; const j = hit(e as MouseEvent); if (j) { e.preventDefault(); j.pendClick = true; } }, true);
 
     const render = (t: number, dt: number) => {
-      const dark = document.documentElement.dataset.theme === 'dark';
+      const dark = root.dataset.theme === 'dark';
       card.mv.x += (((card.mouse.x - card.pm.x) / dt) - card.mv.x) * Math.min(1, dt * 8);
       card.mv.y += (((card.mouse.y - card.pm.y) / dt) - card.mv.y) * Math.min(1, dt * 8);
       card.pm.x = card.mouse.x; card.pm.y = card.mouse.y;
+      drive(t, dt);
+      stepJelly(J, t, dt, card);
+      if (st === 'dash') dashStep(t, dt);
+      al += ((st === 'home' ? 1 : .85) - al) * Math.min(1, dt * 2); J.z = 2 * (1 - al); // out in the page it is a little see-through over the text
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-      for (const J of Js) stepJelly(J, t, dt, card);
       g.globalCompositeOperation = dark ? 'lighter' : 'source-over'; // light adds up on dark; deep colours sit on white
-      // The one that is farther away is drawn first, smaller and dimmer.
-      for (const J of [...Js].sort((a, b) => b.z - a.z)) drawLantern(g, J, t, dark ? PAL.dark : PAL.light, dark, (S / 150) * J.o.sc);
+      const pal = dark ? PAL.dark : PAL.light;
+      drawLantern(g, J, t, pal, dark, S / 150);
+      if (trail.length) { // the faint glowing streak behind the jellyfish as it shoots home
+        trail = trail.filter((p) => t - p.t < .5); const sp = glowSprite(dark ? '#cfe0ff' : '#ff9ad4');
+        for (const p of trail) { const k = 1 - (t - p.t) / .5, z = 22 * (.5 + .5 * k); g.globalAlpha = .5 * k; g.drawImage(sp, p.x - z, p.y - z, z * 2, z * 2); }
+      }
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
     };
 
     if (reduced) {
-      // A single calm frame, redrawn only when the theme changes.
-      let t = 0; for (let i = 0; i < 500; i++) { t += 1 / 30; for (const J of Js) stepJelly(J, t, 1 / 30, card); }
-      const still = () => { const dt = 1 / 30; render(t + dt, dt); };
+      // A single calm frame at the jellyfish's spot, redrawn only when the theme changes. It does not swim out.
+      let t = 0; for (let i = 0; i < 500; i++) { t += 1 / 30; stepJelly(J, t, 1 / 30, card); }
+      const still = () => { g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); if (wide && hiddenPanel()) return; render(t + 1 / 30, 1 / 30); };
       still();
-      new MutationObserver(still).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+      new MutationObserver(still).observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-panel'] });
       return;
     }
 
-    // Run only while the logo is on screen and the tab is visible. Motion comes from the frame's own timestamp.
-    let raf = 0, onScreen = true, last = 0;
+    // Run only while the tab is visible (and, in a small box, while the logo is on screen). Motion comes from the frame's own timestamp; capped at 60 fps.
+    let raf = 0, onScreen = true, last = 0, n = 0;
     const frame = (now: number) => {
       raf = 0;
       if (!onScreen || document.hidden) { last = 0; return; }
       raf = requestAnimationFrame(frame);
-      if (last && now - last < 15) return; // cap at ~60 fps on fast displays
+      if (last && now - last < 15) return;
       const dt = last ? Math.min(.033, Math.max(.001, (now - last) / 1000)) : .016;
       last = now;
+      if ((n++ & 15) === 0) readSlot();
       render(now / 1000, dt);
     };
     const wake = () => { if (!raf && onScreen && !document.hidden) raf = requestAnimationFrame(frame); };
-    new IntersectionObserver((es) => { onScreen = es[es.length - 1].isIntersecting; wake(); }).observe(host);
+    new IntersectionObserver((es) => { onScreen = wide || es[es.length - 1].isIntersecting; wake(); }).observe(host);
     document.addEventListener('visibilitychange', wake);
-    // The logo is a different size in the phone top bar: rebuild at the new size if the layout changes.
     new ResizeObserver(() => setup()).observe(host);
     render(performance.now() / 1000, .016);
     wake();

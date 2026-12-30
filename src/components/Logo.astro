@@ -337,11 +337,24 @@ function drawLantern0(g,J,t,[c1,c2,c3],dark,lw){
     const ease3 = (v: number) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
     const UPA = -Math.PI / 2;
     let W = 0, H = 0, S = 150, wide = false, J: any = null;
-    let turnT0 = 0, st = 'home', dest: any = null, destT = 0, dash: any = null, al = 1, trail: any[] = [];
+    let obs: any = null, turnT0 = 0, st = 'home', dest: any = null, destT = 0, dash: any = null, al = 1, trail: any[] = [];
     const slot = { x: 100, y: 70 };
     const hiddenPanel = () => root.dataset.panel === 'hidden';
     let prevHidden = hiddenPanel();
 
+    // The sketch on the landing page is an obstacle: the jellyfish steers around it.
+    const readObs = () => {
+      const el = document.querySelector('.sketch');
+      if (!el) { obs = null; return; }
+      const r = el.getBoundingClientRect();
+      obs = r.width > 0 && r.height > 0 ? { l: r.left - 30, r: r.right + 30, t: r.top - 30, b: r.bottom + 30 } : null;
+    };
+    const hitsObs = (x: number, y: number) => !!obs && x + 45 > obs.l && x - 45 < obs.r && y + 80 > obs.t && y - 40 < obs.b;
+    const crossesObs = (x0: number, y0: number, x1: number, y1: number) => {
+      if (!obs) return false;
+      for (let i = 0; i <= 14; i++) { const u = i / 14; if (hitsObs(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u)) return true; }
+      return false;
+    };
     // Where the jellyfish lives: the spot at the top of the left panel (the invisible slot in the layout).
     const readSlot = () => {
       if (!J) return;
@@ -359,10 +372,12 @@ function drawLantern0(g,J,t,[c1,c2,c3],dark,lw){
       let best: any = null, bs = 1e9;
       for (let i = 0; i < 16; i++) {
         const p = { x: 100 + Math.random() * Math.max(10, W - 200), y: 80 + Math.random() * Math.max(10, H - 260) };
-        const dx = p.x - J.x, dy = p.y - J.y, d = Math.hypot(dx, dy); if (d < 260) continue;
+        const dx = p.x - J.x, dy = p.y - J.y, d = Math.hypot(dx, dy); if (d < 260 || hitsObs(p.x, p.y) || crossesObs(J.x, J.y, p.x, p.y)) continue;
         const sc = Math.abs(angDiff(Math.atan2(dy, dx), dir)) + Math.random() * .5; if (sc < bs) { bs = sc; best = p; }
       }
-      return best || { x: W / 2, y: H / 2 };
+      if (best) return best;
+      for (let i = 0; i < 40; i++) { const p = { x: 100 + Math.random() * Math.max(10, W - 200), y: 80 + Math.random() * Math.max(10, H - 260) }; if (!hitsObs(p.x, p.y)) return p; }
+      return { x: W / 2, y: H - 200 };
     };
     const leave = (t: number, initial?: boolean) => {
       goFree(); J.hold = false; J.tb = 0; st = 'away'; dest = null; trail = [];
@@ -377,10 +392,16 @@ function drawLantern0(g,J,t,[c1,c2,c3],dark,lw){
       J.hold = false; J.tb = 0; st = 'dash'; J.ph = Math.ceil(J.ph);
       const dx = slot.x - J.x, dy = slot.y - J.y, len = Math.hypot(dx, dy) || 1;
       let px = -dy / len, py = dx / len; const mx = (J.x + slot.x) / 2, my = (J.y + slot.y) / 2; if (py < 0) { px = -px; py = -py; }
-      dash = { x0: J.x, y0: J.y, cx: mx + px * len * .12, cy: my + py * len * .12, t0: t };
+      let cx = mx + px * len * .12, cy = my + py * len * .12;
+      const bez = (u: number) => { const q = 1 - u; return { x: q * q * J.x + 2 * q * u * cx + u * u * slot.x, y: q * q * J.y + 2 * q * u * cy + u * u * slot.y }; };
+      const clear = () => { for (let i = 1; i < 16; i++) { const p = bez(i / 16); if (hitsObs(p.x, p.y)) return false; } return true; };
+      if (obs && !clear()) { // bend the path around the sketch
+        for (const c of [[slot.x + 60, J.y], [J.x, slot.y], [slot.x, J.y], [mx - px * len * .3, my - py * len * .3]]) { cx = c[0]; cy = c[1]; if (clear()) break; }
+      }
+      dash = { x0: J.x, y0: J.y, cx, cy, t0: t };
     };
     const dashStep = (t: number, dt: number) => {
-      const u = Math.min(1, (t - dash.t0) / .9), s = 1 - Math.pow(1 - u, 2.4), q = 1 - s, px0 = J.x, py0 = J.y;
+      const u = Math.min(1, (t - dash.t0) / 2.0), s = 1 - (1 - u) * (1 - u), q = 1 - s, px0 = J.x, py0 = J.y;
       const x = q * q * dash.x0 + 2 * q * s * dash.cx + s * s * slot.x, y = q * q * dash.y0 + 2 * q * s * dash.cy + s * s * slot.y;
       J.x = x; J.y = Math.max(60, y); J.vx = (J.x - px0) / dt; J.vy = (J.y - py0) / dt;
       const sp = Math.hypot(J.vx, J.vy); const dir = sp > 40 ? Math.atan2(J.vy, J.vx) : J.hd;
@@ -391,6 +412,11 @@ function drawLantern0(g,J,t,[c1,c2,c3],dark,lw){
       if (u >= 1) { st = 'home'; goHome(); place(slot.x, slot.y); J.hd = UPA; J.av = 0; }
     };
     const drive = (t: number, dt: number) => {
+      if ((st === 'away' || st === 'turn') && obs && hitsObs(J.x, J.y)) { // pushed out of the sketch by the shortest way
+        const pl = J.x + 45 - obs.l, pr = obs.r - (J.x - 45), pt = J.y + 80 - obs.t, pb = obs.b - (J.y - 40), m = Math.min(pl, pr, pt, pb);
+        const sx = m === pl ? -1 : m === pr ? 1 : 0, sy = m === pt ? -1 : m === pb ? 1 : 0;
+        J.x += sx * m * .12; J.y += sy * m * .12; J.vx += sx * m * 6 * dt; J.vy += sy * m * 6 * dt; dest = null;
+      }
       if (st === 'turn') { J.tx = slot.x; J.ty = Math.max(64, slot.y); const k = Math.exp(-dt * 1.2); J.vx *= k; J.vy *= k; if (t - turnT0 >= 1.5) launch(t); }
       if (st === 'away') {
         if (!dest || Math.hypot(dest.x - J.x, dest.y - J.y) < 70 || t > destT) { dest = pickAhead(); destT = t + 16; }
@@ -400,6 +426,7 @@ function drawLantern0(g,J,t,[c1,c2,c3],dark,lw){
         if (J.x < L) J.vx += (L - J.x) * k; if (J.x > Rr) J.vx -= (J.x - Rr) * k;
         if (J.y < Tp) J.vy += (Tp - J.y) * k * 3; if (J.y > Bt) J.vy -= (J.y - Bt) * k;
         if (J.y < 58) { J.y = 58; if (J.vy < 0) J.vy = 0; }
+
       }
     };
     const sync = () => {
@@ -418,7 +445,7 @@ function drawLantern0(g,J,t,[c1,c2,c3],dark,lw){
         J.W = W; J.H = H; readSlot(); J.x = J.ecx; J.y = J.ecy;
         if (wide && prevHidden) leave(performance.now() / 1000, true);
       }
-      J.W = W; J.H = H; readSlot();
+      J.W = W; J.H = H; readSlot(); readObs();
     };
     setup();
 
@@ -477,7 +504,7 @@ function drawLantern0(g,J,t,[c1,c2,c3],dark,lw){
       if (last && now - last < 15) return;
       const dt = last ? Math.min(.033, Math.max(.001, (now - last) / 1000)) : .016;
       last = now;
-      if ((n++ & 15) === 0) readSlot();
+      if ((n++ & 15) === 0) { readSlot(); readObs(); }
       render(now / 1000, dt);
     };
     const wake = () => { if (!raf && onScreen && !document.hidden) raf = requestAnimationFrame(frame); };

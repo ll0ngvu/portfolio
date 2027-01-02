@@ -21,8 +21,8 @@ const href = (id: string) => `${base}/work/${id.toLowerCase()}/`;
     </div>
     <p>{project.description}</p>
     <div class="links">
-      <a href="#">[ Open ]</a>
-      <a href="#">[ Source ]</a>
+      <a href={project.url ?? '#'} target={project.url ? '_blank' : undefined} rel="noopener">[ Open ]</a>
+      <a href={project.source ?? '#'} target={project.source ? '_blank' : undefined} rel="noopener">[ Source ]</a>
       {prev ? <a href={href(prev.id)}>[ Prev ]</a> : <span class="meta">[ Prev ]</span>}
       {next ? <a href={href(next.id)}>[ Next ]</a> : <span class="meta">[ Next ]</span>}
     </div>

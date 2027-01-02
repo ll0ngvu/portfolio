@@ -8,6 +8,8 @@ export interface Project {
   tools: string;
   year: string;
   description: string;
+  url?: string;
+  source?: string;
 }
 
 const tools: Record<Kind, string> = {
@@ -27,7 +29,20 @@ const base: [Kind, number, string][] = [
   ['S', 1, '2024'], ['V', 0, '2023'], ['S', 0, '2023'], ['D', 0, '2023'],
 ];
 
-export const projects: Project[] = base.map(([kind, n, year]) => ({
+// EDIT ME: the first real project. Change any text below.
+const cyclingPlanner: Project = {
+  id: 'D-03',
+  kind: 'D',
+  title: 'Cycling Nutrition Planner',
+  tools: 'JavaScript / HTML / CSS',
+  year: '2026',
+  description:
+    'A daily nutrition dashboard for cyclists. Choose a rest or training day, describe the ride (session type, start time, duration, optional calorie burn) and it sets calorie and macro targets, with extra fuelling for training, plus meal options and a protein tracker. [Why I built it: add your own words here.]',
+  url: 'https://ll0ngvu.github.io/cycling-nutrition-planner/',
+  source: 'https://github.com/ll0ngvu/cycling-nutrition-planner',
+};
+
+const placeholders: Project[] = base.map(([kind, n, year]) => ({
   id: `${kind}-0${n}`,
   kind,
   title: titles[kind],
@@ -35,6 +50,8 @@ export const projects: Project[] = base.map(([kind, n, year]) => ({
   year,
   description: '[A short plain description of what it is, what it does and how you made it.]',
 }));
+
+export const projects: Project[] = [cyclingPlanner, ...placeholders];
 
 export const notes = [
   '[A short note about something you are working on.]',

@@ -10,6 +10,8 @@ export interface Project {
   description: string;
   url?: string;
   source?: string;
+  /** Screenshots; the page shows the one that contrasts with the current light/dark mode. */
+  image?: { light: string; dark: string; alt: string };
 }
 
 const tools: Record<Kind, string> = {
@@ -40,6 +42,7 @@ const cyclingPlanner: Project = {
     'A daily nutrition dashboard for cyclists. Choose a rest or training day, describe the ride (session type, start time, duration, optional calorie burn) and it sets calorie and macro targets, with extra fuelling for training, plus meal options and a protein tracker. [Why I built it: add your own words here.]',
   url: 'https://ll0ngvu.github.io/cycling-nutrition-planner/',
   source: 'https://github.com/ll0ngvu/cycling-nutrition-planner',
+  image: { light: 'work/cycling-planner-light.png', dark: 'work/cycling-planner-dark.png', alt: 'Cycling Nutrition Planner showing a training-day plan with meals and targets' },
 };
 
 const placeholders: Project[] = base.map(([kind, n, year]) => ({

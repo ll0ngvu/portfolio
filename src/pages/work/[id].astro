@@ -14,7 +14,15 @@ const href = (id: string) => `${base}/work/${id.toLowerCase()}/`;
 ---
 <Base title={project.id} section="work" current={project.id}>
   <article>
-    <div class="ph slot">[Live p5.js sketch or image of {project.title}]</div>
+    {project.image && project.url ? (
+      <a class="shot slot" href={project.url} target="_blank" rel="noopener" aria-label={`Open ${project.title}`}>
+        {/* Contrasting screenshot: light image while the site is dark, dark image while it is light. */}
+        <img class="for-dark" src={`${base}/${project.image.light}`} alt={project.image.alt} />
+        <img class="for-light" src={`${base}/${project.image.dark}`} alt={project.image.alt} />
+      </a>
+    ) : (
+      <div class="ph slot">[Live p5.js sketch or image of {project.title}]</div>
+    )}
     <div class="head">
       <h1>{project.title}</h1>
       <span class="meta">{project.id} · {project.year} · {project.tools}</span>
@@ -30,6 +38,9 @@ const href = (id: string) => `${base}/work/${id.toLowerCase()}/`;
 </Base>
 <style>
   article { padding: 24px clamp(16px, 2.5vw, 28px); display: flex; flex-direction: column; gap: 16px; }
+  .shot.slot { display: block; border: 1px solid var(--fg); line-height: 0; aspect-ratio: auto; }
+  .shot img { width: 100%; height: auto; display: block; }
+  :global(:root[data-theme='dark']) .for-light, :global(:root:not([data-theme='dark'])) .for-dark { display: none; }
   .slot { width: 100%; aspect-ratio: 16 / 9; font-size: 12px; }
   .head { flex-wrap: wrap; display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
   h1 { margin: 0; font-size: clamp(24px, 4vw, 30px); font-weight: 500; letter-spacing: -0.02em; }
